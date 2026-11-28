@@ -89,9 +89,9 @@ const LanguageSwitcher: React.FC<{ onPick?: () => void; variant: 'desk' | 'mobil
 };
 
 /* Avviso in inglese sotto il selettore lingua: compare una volta per sessione
-   sulle pagine in italiano, sparisce da solo dopo 4 secondi o con la X. */
+   sulle pagine in italiano, sparisce da solo dopo 10 secondi o con la X. */
 const HINT_DELAY_MS = 800;
-const HINT_VISIBLE_MS = 4000;
+const HINT_VISIBLE_MS = 10000;
 const HINT_KEY = 'ht-lang-hint-seen';
 
 const LangHint: React.FC = () => {

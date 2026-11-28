@@ -295,7 +295,8 @@ const it = {
         details: 'I tuoi dati',
         minNights: (n: number) => `Minimo ${n} notti`,
         estimate: 'Totale indicativo',
-        priceNote: 'Prezzo delle sole notti, indicativo: te lo confermiamo nella risposta.',
+        cleaning: 'Pulizie finali',
+        priceNote: 'Prezzo indicativo, pulizie finali comprese: te lo confermiamo nella risposta.',
     },
 
     notFound: {
@@ -606,7 +607,8 @@ const en: Dict = {
         details: 'Your details',
         minNights: (n: number) => `Minimum ${n} nights`,
         estimate: 'Estimated total',
-        priceNote: 'Price for the nights only, as an estimate: we confirm it in our reply.',
+        cleaning: 'Cleaning fee',
+        priceNote: 'Estimated price, cleaning fee included: we confirm it in our reply.',
     },
 
     notFound: {
@@ -915,7 +917,8 @@ const de: Dict = {
         details: 'Ihre Angaben',
         minNights: (n: number) => `Mindestens ${n} Nächte`,
         estimate: 'Voraussichtlicher Preis',
-        priceNote: 'Preis nur für die Nächte, unverbindlich: Wir bestätigen ihn in unserer Antwort.',
+        cleaning: 'Endreinigung',
+        priceNote: 'Unverbindlicher Preis inklusive Endreinigung: Wir bestätigen ihn in unserer Antwort.',
     },
 
     notFound: {
@@ -1224,7 +1227,8 @@ const fr: Dict = {
         details: 'Vos coordonnées',
         minNights: (n: number) => `Minimum ${n} nuits`,
         estimate: 'Total indicatif',
-        priceNote: 'Prix des nuits seules, à titre indicatif : nous le confirmons dans notre réponse.',
+        cleaning: 'Frais de ménage',
+        priceNote: 'Prix indicatif, frais de ménage inclus : nous le confirmons dans notre réponse.',
     },
 
     notFound: {

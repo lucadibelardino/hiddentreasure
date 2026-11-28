@@ -179,6 +179,15 @@ export function quote(from: Date, to: Date, pricing: Pricing | null, guests = 0)
     return total;
 }
 
+/** Pulizie finali, una volta per soggiorno, comprese nel totale mostrato all'ospite. */
+export const CLEANING_FEE = 200;
+
+/** Totale del soggiorno: notti (con supplemento ospiti) + pulizie finali. null se manca un prezzo. */
+export function stayTotal(from: Date, to: Date, pricing: Pricing | null, guests = 0): number | null {
+    const nights = quote(from, to, pricing, guests);
+    return nights == null ? null : nights + CLEANING_FEE;
+}
+
 export const formatEuro = (n: number, lang: Lang) =>
     new Intl.NumberFormat(LOCALES[lang], { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 

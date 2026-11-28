@@ -8,6 +8,7 @@ import {
     guestsLabel,
     nightsBetween,
     quote,
+    CLEANING_FEE,
     totalGuests,
     type Guests,
     type Pricing,
@@ -50,7 +51,9 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
     const fmt = (d: Date) => formatDay(d, lang);
     const nights = nightsBetween(from, to);
-    const total = quote(from, to, pricing, totalGuests(guests));
+    // Notti (con supplemento ospiti) e pulizie finali, mostrate separate e sommate nel totale
+    const nightsTotal = quote(from, to, pricing, totalGuests(guests));
+    const total = nightsTotal == null ? null : nightsTotal + CLEANING_FEE;
 
     const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -135,7 +138,15 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
                 {total != null && (
                     <div className={styles.estimate}>
-                        <div className={styles.estimateRow}>
+                        <div className={styles.costRow}>
+                            <span>{t.nights(nights)}</span>
+                            <span>{formatEuro(nightsTotal!, lang)}</span>
+                        </div>
+                        <div className={styles.costRow}>
+                            <span>{ts.cleaning}</span>
+                            <span>{formatEuro(CLEANING_FEE, lang)}</span>
+                        </div>
+                        <div className={`${styles.estimateRow} ${styles.totalRow}`}>
                             <span>{ts.estimate}</span>
                             <strong>{formatEuro(total, lang)}</strong>
                         </div>
