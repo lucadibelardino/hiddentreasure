@@ -186,6 +186,9 @@ async function nuovaRichiesta(request, env, risposta) {
   // Trappola anti-spam: campo nascosto che solo i bot compilano
   if (r.sito) return risposta({ ok: true });
 
+  // Casella "Ho letto l'informativa privacy": il modulo del sito la rende obbligatoria
+  if (r.privacy !== true) return risposta({ errore: "Informativa privacy non confermata" }, 400);
+
   // Controlli sui campi: tipo, lunghezza, date sensate (il massimo ospiti è nel database)
   const nome = testo(r.nome, MAX_NOME);
   const email = testo(r.email, MAX_EMAIL);

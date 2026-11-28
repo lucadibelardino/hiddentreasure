@@ -387,6 +387,32 @@
     overflow: hidden;
 }
 
+/* Casella "Ho letto l'informativa privacy" */
+.check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: var(--fs-sm);
+    color: var(--c-ink);
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.checkBox {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.1rem;
+    accent-color: var(--c-deep);
+    cursor: pointer;
+}
+
+.check a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 /* Turnstile: il riquadro di Cloudflare (alto 65px) centrato; vuoto finché non carica */
 .turnstile {
     display: flex;
