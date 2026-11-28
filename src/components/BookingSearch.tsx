@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DayPicker, type DateRange } from 'react-day-picker';
+import { DayPicker, type DateRange, type DayProps } from 'react-day-picker';
 import { it, enGB, de, fr } from 'react-day-picker/locale';
 import { useLang, useT } from '../i18n';
 import {
     formatEuro,
     isLongEnough,
     shortestStay,
-    quote,
+    stayTotal,
     type Pricing,
     formatDay,
     formatDayShort,
@@ -25,6 +25,31 @@ import styles from './BookingSearch.module.css';
 
 const DAY_PICKER_LOCALES = { it, en: enGB, de, fr };
 const MAX_INFANTS = 3;
+
+/* Partenze troppo vicine all'arrivo (notti minime): passandoci sopra, o toccandole
+   sul telefono, sulla data compare "Minimo N notti". Il pulsante del giorno e'
+   disattivato e non riceve eventi, quindi li ascolta la cella che lo contiene. */
+interface TipState {
+    text: string;
+    shown: string | null;
+    show: (iso: string) => void;
+}
+const TipContext = createContext<TipState | null>(null);
+const TIP_TAP_MS = 2200;
+
+function TipDay({ day, modifiers, ...props }: DayProps) {
+    const tip = useContext(TipContext);
+    if (!tip || !modifiers.tooShort) return <td {...(props as React.HTMLAttributes<HTMLTableCellElement>)} />;
+    const iso = day.isoDate;
+    return (
+        <td
+            {...(props as React.HTMLAttributes<HTMLTableCellElement>)}
+            className={`${props.className ?? ''} ${tip.shown === iso ? styles.tipOn : ''}`}
+            data-tip={tip.text}
+            onClick={() => tip.show(iso)}
+        />
+    );
+}
 
 export interface BookingSearchHandle {
     /** Riapre la barra sulle date (pulsante "Modifica" del riepilogo). */
@@ -145,6 +170,7 @@ const BookingSearch: React.FC<Props> = ({
     const [active, setActive] = useState<Field | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [hover, setHover] = useState<Date | undefined>();
+    const [tipDay, setTipDay] = useState<string | null>(null);
 
     const wrapRef = useRef<HTMLDivElement>(null);
     const fieldRefs = {
@@ -164,8 +190,8 @@ const BookingSearch: React.FC<Props> = ({
     const minNights = from ? shortestStay(from, pricing) : 1;
     const longEnough = useCallback((a: Date, b: Date) => isLongEnough(a, b, pricing), [pricing]);
     const disabled = useDisabledDays(from, pickingCheckOut, blocked, longEnough);
-    const total = from && to ? quote(from, to, pricing, totalGuests(guests)) : null;
-    /** "6 notti · 1.080 €" (senza prezzo se manca anche una sola notte) */
+    const total = from && to ? stayTotal(from, to, pricing, totalGuests(guests)) : null;
+    /** "6 notti · 1.280 €", pulizie comprese (senza prezzo se manca anche una sola notte) */
     const stayText = nights > 0 ? [nightsText(nights), total != null ? formatEuro(total, lang) : ''].filter(Boolean).join(' · ') : '';
 
     useImperativeHandle(ref, () => ({
@@ -298,10 +324,23 @@ const BookingSearch: React.FC<Props> = ({
 
     const previewTo = pickingCheckOut && hover && from && hover > from ? hover : undefined;
 
+    // Giorni dopo l'arrivo che darebbero meno notti del minimo
+    const tooShort = useCallback(
+        (d: Date) => !!from && pickingCheckOut && d > from && !longEnough(from, d),
+        [from, pickingCheckOut, longEnough],
+    );
+    useEffect(() => {
+        if (!tipDay) return;
+        const id = window.setTimeout(() => setTipDay(null), TIP_TAP_MS);
+        return () => window.clearTimeout(id);
+    }, [tipDay]);
+    const tip = useMemo<TipState>(() => ({ text: t.minNights(minNights), shown: tipDay, show: setTipDay }), [t, minNights, tipDay]);
+
     const calendar = (months: number) =>
         loading ? (
             <p className={styles.loading}>{t.loading}</p>
         ) : (
+            <TipContext.Provider value={tip}>
             <DayPicker
                 mode="range"
                 selected={range}
@@ -310,8 +349,9 @@ const BookingSearch: React.FC<Props> = ({
                 onDayMouseLeave={() => setHover(undefined)}
                 disabled={disabled}
                 excludeDisabled={false}
-                modifiers={previewTo ? { preview: { from: from!, to: previewTo } } : undefined}
-                modifiersClassNames={{ preview: styles.preview }}
+                modifiers={{ tooShort, ...(previewTo ? { preview: { from: from!, to: previewTo } } : {}) }}
+                modifiersClassNames={{ preview: styles.preview, tooShort: styles.tooShort }}
+                components={{ Day: TipDay }}
                 locale={DAY_PICKER_LOCALES[lang]}
                 numberOfMonths={months}
                 pagedNavigation
@@ -320,6 +360,7 @@ const BookingSearch: React.FC<Props> = ({
                 defaultMonth={from ?? firstFree}
                 className={styles.calendar}
             />
+            </TipContext.Provider>
         );
 
     const checkOutHint = minNights > 1 ? `${t.pickCheckOut} · ${t.minNights(minNights)}` : t.pickCheckOut;

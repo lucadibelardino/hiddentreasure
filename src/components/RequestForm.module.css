@@ -241,6 +241,21 @@
     color: var(--c-deep);
 }
 
+/* Voci del preventivo: notti e pulizie finali, sopra il totale */
+.costRow {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    font-size: var(--fs-sm);
+    color: var(--c-ink-soft);
+}
+
+.totalRow {
+    margin-top: 0.35rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(16, 42, 58, 0.1);
+}
+
 /* ── Campi ────────────────────────────────────── */
 .detailsPanel {
     display: flex;

@@ -142,23 +142,35 @@ const ReviewsHighlight: React.FC = () => {
         return () => window.removeEventListener('resize', measure);
     }, [index]);
 
-    // Ferma, poi scatto al commento successivo
+    // Ferma, poi scatto al commento successivo.
+    // Arrivati alla copia del primo commento, finito lo scatto si torna all'inizio senza animazione.
+    // Il ritorno va a tempo e non con transitionend: quell'evento a volte non arriva
+    // (scheda in background, app ridotta sul telefono) e la fila restava ferma per sempre.
     useEffect(() => {
-        if (paused || n < 2) return;
+        if (n < 2) return;
+        if (index >= n) {
+            const back = window.setTimeout(() => {
+                setAnimate(false);
+                setIndex(0);
+            }, SLIDE_MS + 50);
+            return () => window.clearTimeout(back);
+        }
+        if (paused) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const t = window.setTimeout(() => {
+        const next = window.setTimeout(() => {
             setAnimate(true);
-            setIndex((i) => i + 1);
+            setIndex((i) => Math.min(i + 1, n));
         }, HOLD_MS);
-        return () => window.clearTimeout(t);
+        return () => window.clearTimeout(next);
     }, [index, paused, n]);
 
-    // Arrivati alla copia del primo commento, si torna all'inizio senza animazione
-    const onTransitionEnd = () => {
-        if (index >= n) {
-            setAnimate(false);
-            setIndex(0);
-        }
+    // Pausa solo col mouse sopra: sul telefono un tocco simula "mouse sopra"
+    // ma non "mouse via", e la fila restava in pausa finche' non si toccava altrove.
+    const onPointerEnter = (e: React.PointerEvent) => {
+        if (e.pointerType === 'mouse') setPaused(true);
+    };
+    const onPointerLeave = (e: React.PointerEvent) => {
+        if (e.pointerType === 'mouse') setPaused(false);
     };
 
     if (n === 0) return null;
@@ -183,8 +195,8 @@ const ReviewsHighlight: React.FC = () => {
 
             <div
                 className={styles.viewport}
-                onMouseEnter={() => setPaused(true)}
-                onMouseLeave={() => setPaused(false)}
+                onPointerEnter={onPointerEnter}
+                onPointerLeave={onPointerLeave}
             >
                 <div
                     ref={trackRef}
@@ -193,7 +205,6 @@ const ReviewsHighlight: React.FC = () => {
                         transform: `translateX(${-offset}px)`,
                         transition: animate ? `transform ${SLIDE_MS}ms cubic-bezier(0.7, 0, 0.2, 1)` : 'none'
                     }}
-                    onTransitionEnd={onTransitionEnd}
                 >
                     {/* Seconda copia: permette di ripartire dall'inizio senza salti */}
                     {[...slides, ...slides].map((r, i) => (
