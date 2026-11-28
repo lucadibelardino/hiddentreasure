@@ -92,7 +92,7 @@ async function calendario(env) {
   const oggi = new Date().toISOString().slice(0, 10);
   // batch: tre query in un solo viaggio verso il database
   const [stagioni, giorni, impostazioni] = await env.DB.batch([
-    env.DB.prepare("SELECT nome, dal, al, prezzo_notte_eur, min_notti FROM stagioni WHERE al >= ? ORDER BY dal").bind(oggi),
+    env.DB.prepare("SELECT nome, dal, al, prezzo_notte_eur, min_notti, supplemento_ospite_eur FROM stagioni WHERE al >= ? ORDER BY dal").bind(oggi),
     env.DB.prepare("SELECT data, prezzo_notte_eur, min_notti FROM prezzi_giorno WHERE data >= ? ORDER BY data").bind(oggi),
     env.DB.prepare("SELECT chiave, valore FROM impostazioni"),
   ]);
@@ -530,16 +530,18 @@ async function api(request, env, metodo, pathname) {
   if (risorsa === "stagioni" && metodo === "POST") {
     const prezzo = numero(corpo.prezzo_notte_eur, 0);
     const minNotti = numero(corpo.min_notti, 1) ?? 1;
+    // Supplemento a notte per ospite in più: vuoto = vale quello predefinito delle Impostazioni
+    const supplemento = numero(corpo.supplemento_ospite_eur, 0);
     if (!String(corpo.nome || "").trim() || !DATA.test(corpo.dal) || !DATA.test(corpo.al) || corpo.al < corpo.dal
-        || prezzo === null || Number.isNaN(prezzo) || Number.isNaN(minNotti)) {
-      return errore("Controlla nome, date (la fine non può venire prima dell'inizio), prezzo e notti minime.");
+        || prezzo === null || Number.isNaN(prezzo) || Number.isNaN(minNotti) || Number.isNaN(supplemento) || supplemento > 1000) {
+      return errore("Controlla nome, date (la fine non può venire prima dell'inizio), prezzo, notti minime e supplemento.");
     }
     if (id) {
-      await env.DB.prepare("UPDATE stagioni SET nome = ?, dal = ?, al = ?, prezzo_notte_eur = ?, min_notti = ? WHERE id = ?")
-        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), Number(id)).run();
+      await env.DB.prepare("UPDATE stagioni SET nome = ?, dal = ?, al = ?, prezzo_notte_eur = ?, min_notti = ?, supplemento_ospite_eur = ? WHERE id = ?")
+        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), supplemento, Number(id)).run();
     } else {
-      await env.DB.prepare("INSERT INTO stagioni (nome, dal, al, prezzo_notte_eur, min_notti) VALUES (?, ?, ?, ?, ?)")
-        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti)).run();
+      await env.DB.prepare("INSERT INTO stagioni (nome, dal, al, prezzo_notte_eur, min_notti, supplemento_ospite_eur) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), supplemento).run();
     }
     return json({ ok: true });
   }
@@ -886,16 +888,17 @@ const PAGINA_GESTIONE = `<!doctype html>
   <section id="tab-prezzi" hidden>
     <div class="card">
       <h2 id="titolo-stagione">Nuova stagione</h2>
-      <p class="muted">Prezzo a notte per un periodo, primo e ultimo giorno compresi.</p>
+      <p class="muted">Prezzo a notte per un periodo, primo e ultimo giorno compresi. Il supplemento è per ogni ospite oltre quelli compresi nel prezzo: se lo lasci vuoto vale quello predefinito delle Impostazioni.</p>
       <form class="form" id="form-stagione">
         <label>Nome<input name="nome" required placeholder="Agosto"></label>
         <label class="largo">Periodo<span class="campo-date" data-titolo="Periodo della stagione"><input type="hidden" name="dal"><input type="hidden" name="al"><button type="button" class="scegli"></button></span></label>
         <label>€ a notte<input name="prezzo_notte_eur" type="number" min="0" step="1" required></label>
         <label>Notti minime<input name="min_notti" type="number" min="1" step="1" value="1"></label>
+        <label>Supplemento ospite in più (€/notte)<input name="supplemento_ospite_eur" type="number" min="0" max="1000" step="1"></label>
         <div class="azioni"><button class="btn">Salva</button><button type="button" class="link" id="annulla-stagione" hidden>Annulla</button></div>
       </form>
     </div>
-    <div class="card scroll"><table class="table"><thead><tr><th>Stagione</th><th>Periodo</th><th>€/notte</th><th>Min. notti</th><th></th></tr></thead><tbody id="stagioni"></tbody></table></div>
+    <div class="card scroll"><table class="table"><thead><tr><th>Stagione</th><th>Periodo</th><th>€/notte</th><th>Min. notti</th><th>Suppl. ospite</th><th></th></tr></thead><tbody id="stagioni"></tbody></table></div>
 
     <div class="card">
       <h2>Giorni speciali</h2>
@@ -918,11 +921,11 @@ const PAGINA_GESTIONE = `<!doctype html>
       <form class="form" id="form-impostazioni">
         <label>Massimo ospiti (adulti + bambini)<input name="max_ospiti" type="number" min="1" max="30" required></label>
         <label>Ospiti compresi nel prezzo<input name="ospiti_inclusi" type="number" min="1" max="30" required></label>
-        <label>Supplemento a notte per ogni ospite in più (€)<input name="supplemento_ospite_eur" type="number" min="0" step="1" required></label>
+        <label>Supplemento predefinito a notte per ogni ospite in più (€)<input name="supplemento_ospite_eur" type="number" min="0" step="1" required></label>
         <div><button class="btn">Salva</button></div>
       </form>
       <p class="muted" id="esempio"></p>
-      <p class="muted">I neonati non contano né per il massimo né per il supplemento.</p>
+      <p class="muted">Il supplemento predefinito vale nelle stagioni dove non ne hai scritto uno e nei giorni fuori stagione. I neonati non contano né per il massimo né per il supplemento.</p>
     </div>
   </section>
 </main>
@@ -1276,6 +1279,7 @@ function scriptGestione() {
     f.elements.max_ospiti.value = dati.impostazioni.max_ospiti || 6;
     f.elements.ospiti_inclusi.value = dati.impostazioni.ospiti_inclusi || 2;
     f.elements.supplemento_ospite_eur.value = dati.impostazioni.supplemento_ospite_eur || 0;
+    $("form-stagione").elements.supplemento_ospite_eur.placeholder = "vuoto = " + suppPredefinito() + " €";
     esempio();
   }
 
@@ -1301,15 +1305,19 @@ function scriptGestione() {
   function disegnaStagioni() {
     $("stagioni").replaceChildren(...(dati.stagioni.length ? dati.stagioni.map((s) => riga(
       s.nome, periodo(s.dal, s.al), euro(s.prezzo_notte_eur), s.min_notti,
+      s.supplemento_ospite_eur == null
+        ? el("span", { className: "muted", title: "Vale il supplemento predefinito delle Impostazioni" }, euro(suppPredefinito()) + " (predef.)")
+        : euro(s.supplemento_ospite_eur),
       el("div", { className: "azioni" },
         el("button", { className: "link", onclick: () => modificaStagione(s) }, "Modifica"),
         elimina("Eliminare la stagione " + s.nome + "?", async () => { if (await chiama("DELETE", "/api/stagioni/" + s.id)) { toast("Stagione eliminata"); carica(); } }))
-    )) : [vuoto(5, "Nessuna stagione: senza prezzo il sito non mostra il totale.")]));
+    )) : [vuoto(6, "Nessuna stagione: senza prezzo il sito non mostra il totale.")]));
   }
+  const suppPredefinito = () => Number(dati.impostazioni.supplemento_ospite_eur) || 0;
   function modificaStagione(s) {
     stagioneInModifica = s.id;
     const f = $("form-stagione");
-    ["nome", "prezzo_notte_eur", "min_notti"].forEach((k) => (f.elements[k].value = s[k]));
+    ["nome", "prezzo_notte_eur", "min_notti", "supplemento_ospite_eur"].forEach((k) => (f.elements[k].value = s[k] ?? ""));
     impostaCampo(f.querySelector(".campo-date"), s.dal, s.al);
     $("titolo-stagione").textContent = "Modifica: " + s.nome;
     $("annulla-stagione").hidden = false;
