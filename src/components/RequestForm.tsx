@@ -78,6 +78,8 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     lingua: lang,
                     sito: String(form.get('sito') || ''),
                     turnstile: token,
+                    // L'ospite ha spuntato "Ho letto l'informativa privacy"
+                    privacy: true,
                 }),
             });
             if (!res.ok) throw new Error(`Risposta ${res.status}`);
@@ -238,13 +240,30 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     </p>
                 )}
 
+                {/* Obbligatoria e mai pre-spuntata: senza, il browser non invia il modulo */}
+                <label className={styles.check}>
+                    <input
+                        className={styles.checkBox}
+                        name="privacy"
+                        type="checkbox"
+                        required
+                    />
+                    <span>
+                        {t.privacyBefore}
+                        <Link to={ROUTES[lang].privacy} target="_blank" rel="noopener">
+                            {t.privacyLinkText}
+                        </Link>
+                        {t.privacyAfter}
+                    </span>
+                </label>
+
                 <Turnstile ref={turnstile} lang={lang} onToken={setToken} className={styles.turnstile} />
 
                 <button type="submit" className={styles.submit} disabled={sending || !token}>
                     {sending ? t.sending : t.submit}
                 </button>
                 <p className={styles.note}>
-                    {t.note} <Link to={ROUTES[lang].privacy}>{t.privacyLink}</Link>
+                    {t.note}
                 </p>
             </div>
         </form>
