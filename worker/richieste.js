@@ -317,25 +317,75 @@ async function inviaConferma(env, d) {
     [t.notti, String(d.notti)],
     [t.ospiti, String(d.ospiti)],
   ];
-  const sito = "https://hiddentreasurevillasimius.com" + (d.lingua === "it" ? "" : "/" + d.lingua);
+  // Prezzo indicativo, calcolato come sul sito; se manca un prezzo la riga non compare
+  const importo = await preventivo(env, d).catch(() => null);
+  if (importo != null) {
+    const euro = new Intl.NumberFormat(t.locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(importo);
+    righe.push([t.prezzo, euro, t.pulizie]);
+  }
+  const BASE = "https://hiddentreasurevillasimius.com";
+  const sito = BASE + (d.lingua === "it" ? "/" : `/${d.lingua}/`);
+  const galleria = BASE + t.pathGalleria;
+  const whatsapp = "https://wa.me/393518085256";
 
-  const text = `${t.ciao(nome)}\n\n${t.intro}\n\n` +
-    righe.map(([k, v]) => `${k}: ${v}`).join("\n") +
-    `\n\n${t.nonAncora}\n${t.rispondi}\n\n${t.firma}\n${sito}\n\n— \n${t.piede}`;
+  const text = `${t.titolo}\n\n${t.sottotitolo(nome)}\n\n` +
+    righe.map(([k, v, nota]) => `${k}: ${v}${nota ? ` (${nota})` : ""}`).join("\n") +
+    `\n\n${t.adesso}\n` + t.passi.map((p, i) => `${i + 1}. ${p}`).join("\n") +
+    `\n\n${t.domande}\nWhatsApp: ${whatsapp}\n\n${t.firma}\n${sito}\n\n— \n${t.piede}`;
 
-  const html = `<!doctype html><html lang="${d.lingua}"><body style="margin:0;padding:0;background:#f6f4ef">
-<div style="max-width:520px;margin:0 auto;padding:40px 24px;font-family:Georgia,'Times New Roman',serif;color:#1f2a2e">
-<p style="margin:0 0 28px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#7a8a8f">Hidden Treasure · Villasimius</p>
-<p style="margin:0 0 16px;font-size:20px">${esc(t.ciao(nome))}</p>
-<p style="margin:0 0 28px;font-size:16px;line-height:1.6">${esc(t.intro)}</p>
-<table role="presentation" style="width:100%;border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;font-size:15px;margin:0 0 28px">
-${righe.map(([k, v]) => `<tr><td style="padding:10px 0;border-top:1px solid #e3ded3;color:#7a8a8f">${esc(k)}</td><td style="padding:10px 0;border-top:1px solid #e3ded3;text-align:right">${esc(v)}</td></tr>`).join("\n")}
-</table>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.6">${esc(t.nonAncora)}</p>
-<p style="margin:0 0 28px;font-size:16px;line-height:1.6">${esc(t.rispondi)}</p>
-<p style="margin:0 0 40px;font-size:16px">${esc(t.firma).replace(/\n/g, "<br>")}<br><a href="${sito}" style="color:#1f2a2e">hiddentreasurevillasimius.com</a></p>
-<p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#9aa5a8">${esc(t.piede)}</p>
-</div></body></html>`;
+  // Stile del sito: blu notte, ottone, sabbia. Solo tabelle e stili in linea,
+  // così Gmail, Outlook e Apple Mail la mostrano tutti allo stesso modo.
+  const C = { deep: "#102A3A", sea: "#2E7C8A", brass: "#B5854A", brassSoft: "#D9B784",
+              shell: "#F7F4EE", sand: "#E9E1D4", ink: "#1A2227", soft: "#5D6970" };
+  const SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
+  const SANS = "Karla,Helvetica,Arial,sans-serif";
+  const riga = ([k, v, nota], i) => {
+    const bordo = i ? `border-top:1px solid ${C.sand};` : "";
+    return `<tr><td style="padding:14px 28px;${bordo}font-family:${SANS};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${C.soft}">${esc(k)}</td>` +
+      `<td align="right" style="padding:14px 28px;${bordo}font-family:${SANS};font-size:16px;color:${C.ink};white-space:nowrap">${esc(v)}${nota ? `<br><span style="font-size:12px;color:${C.soft}">${esc(nota)}</span>` : ""}</td></tr>`;
+  };
+  const passo = (p, i) =>
+    `<tr><td valign="top" width="40" style="padding:8px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>` +
+    `<td align="center" width="26" height="26" style="width:26px;height:26px;border:1px solid ${C.brass};border-radius:13px;font-family:${SANS};font-size:13px;color:${C.brass}">${i + 1}</td></tr></table></td>` +
+    `<td style="padding:10px 0 8px;font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink}">${esc(p)}</td></tr>`;
+  const bottone = (testo, href, sfondo) =>
+    `<a href="${href}" style="display:inline-block;background:${sfondo};color:#ffffff;font-family:${SANS};font-size:14px;letter-spacing:.06em;text-decoration:none;padding:14px 28px;border-radius:999px">${esc(testo)}</a>`;
+
+  const html = `<!doctype html><html lang="${d.lingua}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(t.oggetto)}</title></head>
+<body style="margin:0;padding:0;background:${C.shell}">
+<div style="display:none;max-height:0;overflow:hidden">${esc(t.anteprima)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.shell}"><tr><td align="center" style="padding:0 0 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td align="center" style="background:${C.deep};padding:40px 24px 36px">
+<a href="${sito}" style="text-decoration:none"><span style="font-family:${SERIF};font-size:26px;letter-spacing:.04em;color:#ffffff">Hidden Treasure</span></a>
+<div style="margin-top:6px;font-family:${SANS};font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:${C.brassSoft}">Villasimius · Sardegna</div>
+</td></tr>
+<tr><td style="background:#ffffff">
+<a href="${galleria}"><img src="${BASE}/images/og-image.jpg" width="560" alt="Hidden Treasure, Villasimius" style="display:block;width:100%;max-width:560px;height:auto;border:0"></a>
+</td></tr>
+<tr><td align="center" style="background:#ffffff;padding:34px 28px 26px">
+<h1 style="margin:0 0 12px;font-family:${SERIF};font-weight:500;font-size:30px;line-height:1.2;color:${C.deep}">${esc(t.titolo)}</h1>
+<p style="margin:0;font-family:${SANS};font-size:15px;line-height:1.65;color:${C.soft}">${esc(t.sottotitolo(nome))}</p>
+</td></tr>
+<tr><td style="background:#ffffff;border-top:1px solid ${C.sand};border-bottom:1px solid ${C.sand}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${righe.map(riga).join("")}</table>
+</td></tr>
+<tr><td style="background:#ffffff;padding:30px 28px 10px">
+<p style="margin:0 0 10px;font-family:${SERIF};font-size:22px;color:${C.deep}">${esc(t.adesso)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${t.passi.map(passo).join("")}</table>
+</td></tr>
+<tr><td align="center" style="background:#ffffff;padding:22px 28px 38px">
+<p style="margin:0 0 18px;font-family:${SANS};font-size:15px;line-height:1.6;color:${C.soft}">${esc(t.domande)}</p>
+${bottone(t.btnWhatsapp, whatsapp, C.deep)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<a href="${galleria}" style="font-family:${SANS};font-size:14px;color:${C.sea};text-decoration:underline">${esc(t.btnGalleria)}</a>
+</td></tr>
+<tr><td style="padding:26px 28px 0">
+<p style="margin:0 0 14px;font-family:${SERIF};font-style:italic;font-size:20px;color:${C.deep}">${esc(t.firma).replace(/\n/g, "<br>")}</p>
+<p style="margin:0;font-family:${SANS};font-size:12px;line-height:1.6;color:${C.soft}">Hidden Treasure · Villasimius, Sardegna · <a href="${sito}" style="color:${C.soft}">hiddentreasurevillasimius.com</a><br>${esc(t.piede)}</p>
+</td></tr>
+</table></td></tr></table></body></html>`;
 
   const mail = { to: d.email, subject: t.oggetto, text, html };
   try {
@@ -362,53 +412,115 @@ ${righe.map(([k, v]) => `<tr><td style="padding:10px 0;border-top:1px solid #e3d
   }
 }
 
+// Pulizie finali, una volta per soggiorno: stesso valore di CLEANING_FEE in src/booking/availability.ts
+const PULIZIE_EUR = 200;
+
+/* Totale del soggiorno con le stesse regole del sito (src/booking/availability.ts, stayTotal):
+ * per ogni notte vale il prezzo del giorno, altrimenti quello della stagione; supplemento per
+ * ogni ospite oltre quelli compresi (della stagione, altrimenti quello predefinito); + pulizie.
+ * null se anche una sola notte non ha prezzo: meglio nessuna cifra che una cifra sbagliata. */
+async function preventivo(env, d) {
+  const cal = await calendario(env);
+  const giorni = new Map(cal.prezzi_giorno.map((g) => [g.data, g]));
+  const extra = Math.max(0, d.ospiti - cal.ospiti_inclusi);
+  let totale = 0;
+  for (let t = Date.parse(d.check_in); t < Date.parse(d.check_out); t += 86_400_000) {
+    const iso = new Date(t).toISOString().slice(0, 10);
+    const stagione = cal.stagioni.find((s) => s.dal <= iso && iso <= s.al);
+    const prezzo = giorni.get(iso)?.prezzo_notte_eur ?? stagione?.prezzo_notte_eur ?? null;
+    if (prezzo == null) return null;
+    totale += prezzo + extra * (stagione?.supplemento_ospite_eur ?? cal.supplemento_ospite_eur);
+  }
+  return totale + PULIZIE_EUR;
+}
+
 // Per l'HTML della mail: niente tag dentro i testi
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 const TESTI_CONFERMA = {
   it: {
     locale: "it-IT",
+    pathGalleria: "/gallery",
     oggetto: "Abbiamo ricevuto la tua richiesta · Hidden Treasure",
-    ciao: (n) => (n ? `Ciao ${n},` : "Ciao,"),
-    intro: "grazie per averci scritto. Abbiamo ricevuto la tua richiesta per queste date:",
+    anteprima: "Ti rispondiamo entro 24 ore con disponibilità e prezzo.",
+    titolo: "Abbiamo ricevuto la tua richiesta",
+    sottotitolo: (n) => `Grazie${n ? " " + n : ""}! Ti rispondiamo entro 24 ore con disponibilità e prezzo.`,
     arrivo: "Arrivo", partenza: "Partenza", notti: "Notti", ospiti: "Ospiti",
-    nonAncora: "Non è ancora una prenotazione: controlliamo la disponibilità e ti rispondiamo al più presto.",
-    rispondi: "Per qualsiasi domanda puoi rispondere direttamente a questa email.",
-    firma: "A presto,\nHidden Treasure Villasimius",
-    piede: "Ricevi questa email perché il tuo indirizzo è stato inserito nel modulo richieste del sito. Se non sei stato tu, puoi ignorarla.",
+    prezzo: "Prezzo indicativo", pulizie: "pulizie comprese",
+    adesso: "E adesso?",
+    passi: [
+      "Controlliamo il calendario e ti scriviamo con disponibilità e prezzo.",
+      "Se ti va bene, confermi e ti mandiamo i dettagli per il pagamento.",
+      "Prima dell'arrivo ricevi la guida della casa con tutte le informazioni.",
+    ],
+    domande: "Hai domande? Rispondi a questa email o scrivici.",
+    btnWhatsapp: "Scrivici su WhatsApp",
+    btnGalleria: "Guarda le foto della casa",
+    firma: "A presto,\nHidden Treasure",
+    piede: "Ricevi questa email perché il tuo indirizzo è stato inserito nel modulo richieste del sito. Non è ancora una prenotazione. Se non sei stato tu, puoi ignorarla.",
   },
   en: {
     locale: "en-GB",
+    pathGalleria: "/en/gallery",
     oggetto: "We have received your request · Hidden Treasure",
-    ciao: (n) => (n ? `Hi ${n},` : "Hi,"),
-    intro: "thank you for getting in touch. We have received your request for these dates:",
+    anteprima: "We will reply within 24 hours with availability and price.",
+    titolo: "We have received your request",
+    sottotitolo: (n) => `Thank you${n ? " " + n : ""}! We will reply within 24 hours with availability and price.`,
     arrivo: "Check-in", partenza: "Check-out", notti: "Nights", ospiti: "Guests",
-    nonAncora: "This is not a booking yet: we will check availability and get back to you as soon as possible.",
-    rispondi: "If you have any questions, just reply to this email.",
-    firma: "See you soon,\nHidden Treasure Villasimius",
-    piede: "You are receiving this email because your address was entered in the request form on our website. If it wasn't you, you can ignore it.",
+    prezzo: "Estimated price", pulizie: "cleaning included",
+    adesso: "What happens next?",
+    passi: [
+      "We check the calendar and write to you with availability and price.",
+      "If it suits you, you confirm and we send you the payment details.",
+      "Before your arrival you receive the house guide with all the information.",
+    ],
+    domande: "Any questions? Reply to this email or message us.",
+    btnWhatsapp: "Message us on WhatsApp",
+    btnGalleria: "See photos of the house",
+    firma: "See you soon,\nHidden Treasure",
+    piede: "You are receiving this email because your address was entered in the request form on our website. This is not a booking yet. If it wasn't you, you can ignore it.",
   },
   de: {
     locale: "de-DE",
+    pathGalleria: "/de/galerie",
     oggetto: "Wir haben Ihre Anfrage erhalten · Hidden Treasure",
-    ciao: (n) => (n ? `Hallo ${n},` : "Hallo,"),
-    intro: "vielen Dank für Ihre Nachricht. Wir haben Ihre Anfrage für diese Daten erhalten:",
+    anteprima: "Wir antworten innerhalb von 24 Stunden mit Verfügbarkeit und Preis.",
+    titolo: "Wir haben Ihre Anfrage erhalten",
+    sottotitolo: (n) => `Vielen Dank${n ? ", " + n : ""}! Wir antworten Ihnen innerhalb von 24 Stunden mit Verfügbarkeit und Preis.`,
     arrivo: "Anreise", partenza: "Abreise", notti: "Nächte", ospiti: "Gäste",
-    nonAncora: "Dies ist noch keine Buchung: Wir prüfen die Verfügbarkeit und melden uns so bald wie möglich.",
-    rispondi: "Bei Fragen antworten Sie einfach auf diese E-Mail.",
-    firma: "Bis bald,\nHidden Treasure Villasimius",
-    piede: "Sie erhalten diese E-Mail, weil Ihre Adresse im Anfrageformular unserer Website eingegeben wurde. Falls Sie das nicht waren, können Sie sie ignorieren.",
+    prezzo: "Voraussichtlicher Preis", pulizie: "inkl. Endreinigung",
+    adesso: "Wie geht es weiter?",
+    passi: [
+      "Wir prüfen den Kalender und schreiben Ihnen Verfügbarkeit und Preis.",
+      "Wenn alles passt, bestätigen Sie und wir senden Ihnen die Zahlungsdetails.",
+      "Vor der Anreise erhalten Sie unseren Hausführer mit allen Informationen.",
+    ],
+    domande: "Fragen? Antworten Sie auf diese E-Mail oder schreiben Sie uns.",
+    btnWhatsapp: "Schreiben Sie uns auf WhatsApp",
+    btnGalleria: "Fotos des Hauses ansehen",
+    firma: "Bis bald,\nHidden Treasure",
+    piede: "Sie erhalten diese E-Mail, weil Ihre Adresse im Anfrageformular unserer Website eingegeben wurde. Dies ist noch keine Buchung. Falls Sie das nicht waren, können Sie sie ignorieren.",
   },
   fr: {
     locale: "fr-FR",
+    pathGalleria: "/fr/galerie",
     oggetto: "Nous avons bien reçu votre demande · Hidden Treasure",
-    ciao: (n) => (n ? `Bonjour ${n},` : "Bonjour,"),
-    intro: "merci de nous avoir écrit. Nous avons bien reçu votre demande pour ces dates :",
+    anteprima: "Nous vous répondons sous 24 heures avec la disponibilité et le prix.",
+    titolo: "Nous avons bien reçu votre demande",
+    sottotitolo: (n) => `Merci${n ? " " + n : ""} ! Nous vous répondons sous 24 heures avec la disponibilité et le prix.`,
     arrivo: "Arrivée", partenza: "Départ", notti: "Nuits", ospiti: "Voyageurs",
-    nonAncora: "Ce n'est pas encore une réservation : nous vérifions la disponibilité et nous vous répondons au plus vite.",
-    rispondi: "Pour toute question, il vous suffit de répondre à cet e-mail.",
-    firma: "À bientôt,\nHidden Treasure Villasimius",
-    piede: "Vous recevez cet e-mail parce que votre adresse a été saisie dans le formulaire de demande de notre site. Si ce n'était pas vous, vous pouvez l'ignorer.",
+    prezzo: "Prix estimé", pulizie: "ménage inclus",
+    adesso: "Et maintenant ?",
+    passi: [
+      "Nous vérifions le calendrier et vous écrivons avec la disponibilité et le prix.",
+      "Si cela vous convient, vous confirmez et nous vous envoyons les détails du paiement.",
+      "Avant votre arrivée, vous recevez le guide de la maison avec toutes les informations.",
+    ],
+    domande: "Des questions ? Répondez à cet e-mail ou écrivez-nous.",
+    btnWhatsapp: "Écrivez-nous sur WhatsApp",
+    btnGalleria: "Voir les photos de la maison",
+    firma: "À bientôt,\nHidden Treasure",
+    piede: "Vous recevez cet e-mail parce que votre adresse a été saisie dans le formulaire de demande de notre site. Ce n'est pas encore une réservation. Si ce n'était pas vous, vous pouvez l'ignorer.",
   },
 };
 
