@@ -527,11 +527,6 @@
     color: var(--c-deep);
 }
 
-.done .linkBtn {
-    display: block;
-    margin: 0 auto;
-}
-
 /* ── Telefono ─────────────────────────────────── */
 @media (max-width: 860px) {
     .form {

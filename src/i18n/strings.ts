@@ -260,7 +260,7 @@ const it = {
         missingDates: 'Scegli arrivo e partenza dal calendario.',
         okTitle: 'Richiesta inviata',
         okText: (name: string) => `Grazie ${name}, abbiamo ricevuto la tua richiesta. Ti rispondiamo presto all'indirizzo che ci hai lasciato.`,
-        another: 'Invia un\'altra richiesta',
+        tooManyText: 'Hai già inviato 2 richieste nelle ultime 24 ore: ti risponderemo presto. Se hai bisogno di cambiare qualcosa, scrivici su',
         errorText: 'Non siamo riusciti a inviare la richiesta. Riprova tra poco, oppure scrivici su WhatsApp.',
     },
 
@@ -574,7 +574,7 @@ const en: Dict = {
         missingDates: 'Choose check-in and check-out on the calendar.',
         okTitle: 'Request sent',
         okText: (name: string) => `Thank you ${name}, we have received your request. We will reply soon to the address you gave us.`,
-        another: 'Send another request',
+        tooManyText: 'You have already sent 2 requests in the last 24 hours: we will reply soon. If you need to change something, message us on',
         errorText: 'We could not send your request. Please try again shortly, or message us on WhatsApp.',
     },
 
@@ -886,7 +886,7 @@ const de: Dict = {
         missingDates: 'Bitte wählen Sie An- und Abreise im Kalender.',
         okTitle: 'Anfrage gesendet',
         okText: (name: string) => `Danke, ${name}! Wir haben Ihre Anfrage erhalten und antworten Ihnen bald an die angegebene Adresse.`,
-        another: 'Weitere Anfrage senden',
+        tooManyText: 'Sie haben in den letzten 24 Stunden bereits 2 Anfragen gesendet: Wir antworten Ihnen bald. Wenn Sie etwas ändern möchten, schreiben Sie uns auf',
         errorText: 'Die Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch einmal oder schreiben Sie uns auf WhatsApp.',
     },
 
@@ -1198,7 +1198,7 @@ const fr: Dict = {
         missingDates: "Choisissez l'arrivée et le départ dans le calendrier.",
         okTitle: 'Demande envoyée',
         okText: (name: string) => `Merci ${name}, nous avons bien reçu votre demande. Nous vous répondrons bientôt à l'adresse indiquée.`,
-        another: 'Envoyer une autre demande',
+        tooManyText: "Vous avez déjà envoyé 2 demandes au cours des dernières 24 heures : nous vous répondrons bientôt. Pour modifier quelque chose, écrivez-nous sur",
         errorText: "Nous n'avons pas pu envoyer votre demande. Réessayez dans un instant ou écrivez-nous sur WhatsApp.",
     },
 

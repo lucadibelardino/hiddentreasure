@@ -37,6 +37,8 @@ const TURNSTILE_HOST_OK = ["hiddentreasurevillasimius.com", HOST_GESTIONE, "loca
 // Limiti del modulo richieste (gli stessi del sito, con un po' di margine)
 const MAX_NOME = 120, MAX_EMAIL = 254, MAX_TELEFONO = 40, MAX_MESSAGGIO = 2500, MAX_NOTTI = 90;
 const LINGUE = ["it", "en", "de", "fr"];
+// Al massimo 2 richieste ogni 24 ore dalla stessa persona (stessa email o stesso telefono)
+const RICHIESTE_PER_PERSONA = 2;
 
 export default {
   async fetch(request, env) {
@@ -210,6 +212,20 @@ async function nuovaRichiesta(request, env, risposta) {
   // Solo adesso il controllo anti-bot (costa una chiamata a Cloudflare)
   if (!(await turnstileValido(r.turnstile, request, env))) {
     return risposta({ errore: "Verifica anti-bot non riuscita" }, 403);
+  }
+
+  // Stessa persona = stessa email (senza badare a maiuscole) oppure stesso telefono
+  // (solo le cifre: "+39 351 …" e "39351…" sono lo stesso numero). 429 = "troppe richieste".
+  const solo = telefono.replace(/\D/g, "");
+  const cifre = solo.length >= 6 ? solo : ""; // numeri troppo corti non identificano nessuno
+  const { fatte } = await env.DB.prepare(
+    `SELECT COUNT(*) AS fatte FROM richieste
+     WHERE creato_il > datetime('now', '-1 day')
+       AND (lower(email) = lower(?) OR (? <> '' AND replace(replace(replace(replace(replace(
+            telefono, ' ', ''), '+', ''), '-', ''), '.', ''), '/', '') = ?))`
+  ).bind(email, cifre, cifre).first();
+  if (fatte >= RICHIESTE_PER_PERSONA) {
+    return risposta({ errore: "Troppe richieste: al massimo 2 ogni 24 ore" }, 429);
   }
 
   // Le date cadono su un periodo occupato? (dal < partenza E al > arrivo)
