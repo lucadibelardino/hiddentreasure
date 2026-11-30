@@ -198,7 +198,7 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit }) => 
 
                 <label className={styles.field}>
                     <span className={styles.label}>
-                        {t.phone} <span className={styles.optional}>· {t.optional}</span>
+                        {t.phone}
                     </span>
                     <input
                         className={styles.input}
@@ -207,6 +207,8 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit }) => 
                         inputMode="tel"
                         autoComplete="tel"
                         enterKeyHint="next"
+                        required
+                        minLength={6}
                         maxLength={40}
                         placeholder="+39 …"
                     />

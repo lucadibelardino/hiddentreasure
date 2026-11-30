@@ -39,6 +39,10 @@ const MAX_NOME = 120, MAX_EMAIL = 254, MAX_TELEFONO = 40, MAX_MESSAGGIO = 2500, 
 const LINGUE = ["it", "en", "de", "fr"];
 // Al massimo 2 richieste ogni 24 ore dalla stessa persona (stessa email o stesso telefono)
 const RICHIESTE_PER_PERSONA = 2;
+// …e al massimo 5 dalla stessa connessione (una famiglia o un hotel condividono l'IP).
+// L'IP non viene mai salvato: in limiti_ip finisce solo un'impronta, cancellata dopo 24 ore.
+const RICHIESTE_PER_IP = 5;
+const MIN_CIFRE_TELEFONO = 6;
 
 export default {
   async fetch(request, env) {
@@ -194,7 +198,9 @@ async function nuovaRichiesta(request, env, risposta) {
   // Controlli sui campi: tipo, lunghezza, date sensate (il massimo ospiti è nel database)
   const nome = testo(r.nome, MAX_NOME);
   const email = testo(r.email, MAX_EMAIL);
-  const telefono = r.telefono == null || r.telefono === "" ? "" : testo(r.telefono, MAX_TELEFONO);
+  // Telefono obbligatorio: almeno MIN_CIFRE_TELEFONO cifre
+  const telefono = testo(r.telefono, MAX_TELEFONO);
+  const cifre = (telefono || "").replace(/\D/g, "");
   const messaggio = r.messaggio == null || r.messaggio === "" ? "" : testo(r.messaggio, MAX_MESSAGGIO);
   const lingua = LINGUE.includes(r.lingua) ? r.lingua : "it";
   const ospiti = Number(r.ospiti);
@@ -203,7 +209,7 @@ async function nuovaRichiesta(request, env, risposta) {
   const ieri = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const notti = DATA.test(r.check_in) && DATA.test(r.check_out)
     ? (Date.parse(r.check_out) - Date.parse(r.check_in)) / 86_400_000 : NaN;
-  if (!nome || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || telefono === null || messaggio === null
+  if (!nome || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || cifre.length < MIN_CIFRE_TELEFONO || messaggio === null
       || !(notti >= 1 && notti <= MAX_NOTTI) || r.check_in < ieri
       || !Number.isInteger(ospiti) || ospiti < 1 || ospiti > maxOspiti) {
     return risposta({ errore: "Dati mancanti o non validi" }, 400);
@@ -216,16 +222,25 @@ async function nuovaRichiesta(request, env, risposta) {
 
   // Stessa persona = stessa email (senza badare a maiuscole) oppure stesso telefono
   // (solo le cifre: "+39 351 …" e "39351…" sono lo stesso numero). 429 = "troppe richieste".
-  const solo = telefono.replace(/\D/g, "");
-  const cifre = solo.length >= 6 ? solo : ""; // numeri troppo corti non identificano nessuno
   const { fatte } = await env.DB.prepare(
     `SELECT COUNT(*) AS fatte FROM richieste
      WHERE creato_il > datetime('now', '-1 day')
-       AND (lower(email) = lower(?) OR (? <> '' AND replace(replace(replace(replace(replace(
-            telefono, ' ', ''), '+', ''), '-', ''), '.', ''), '/', '') = ?))`
-  ).bind(email, cifre, cifre).first();
+       AND (lower(email) = lower(?) OR replace(replace(replace(replace(replace(replace(replace(
+            telefono, ' ', ''), '+', ''), '-', ''), '.', ''), '/', ''), '(', ''), ')', '') = ?)`
+  ).bind(email, cifre).first();
   if (fatte >= RICHIESTE_PER_PERSONA) {
-    return risposta({ errore: "Troppe richieste: al massimo 2 ogni 24 ore" }, 429);
+    return risposta({ errore: "Troppe richieste: al massimo 2 ogni 24 ore", motivo: "persona" }, 429);
+  }
+
+  // Stessa connessione: contiamo le impronte dell'IP nelle ultime 24 ore
+  const impronta = await improntaIp(request, env);
+  if (impronta) {
+    const { daIp } = await env.DB.prepare(
+      "SELECT COUNT(*) AS daIp FROM limiti_ip WHERE impronta = ? AND creato_il > datetime('now', '-1 day')"
+    ).bind(impronta).first();
+    if (daIp >= RICHIESTE_PER_IP) {
+      return risposta({ errore: "Troppe richieste da questa connessione", motivo: "ip" }, 429);
+    }
   }
 
   // Le date cadono su un periodo occupato? (dal < partenza E al > arrivo)
@@ -239,6 +254,9 @@ async function nuovaRichiesta(request, env, risposta) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(nome, email, telefono || null, r.check_in, r.check_out, ospiti, messaggio || null, lingua)
    .run();
+  if (impronta) {
+    await env.DB.prepare("INSERT INTO limiti_ip (impronta) VALUES (?)").bind(impronta).run();
+  }
 
   // Notifica via email (se fallisce, la richiesta resta comunque salvata)
   try {
@@ -257,6 +275,30 @@ async function nuovaRichiesta(request, env, risposta) {
   }
 
   return risposta({ ok: true });
+}
+
+/* ── Impronta dell'IP ──
+ * HMAC-SHA256 dell'IP con il secret SESSION_SECRET: dall'impronta non si risale all'IP
+ * (senza il secret non si possono provare tutti gli IP), ma lo stesso IP dà sempre la stessa.
+ * Per IPv6 si usa la parte "di rete" (/64): un singolo utente ne cambia spesso il resto.
+ */
+async function improntaIp(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return null;
+  const rete = ip.includes(":") ? espandiIpv6(ip).slice(0, 4).join(":") : ip;
+  const enc = new TextEncoder();
+  const chiave = await crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const firma = await crypto.subtle.sign("HMAC", chiave, enc.encode("ip:" + rete));
+  return [...new Uint8Array(firma)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// "2001:db8::1" -> ["2001","db8","0","0","0","0","0","1"]
+function espandiIpv6(ip) {
+  const [a, b = ""] = ip.split("::");
+  const sx = a ? a.split(":") : [], dx = b ? b.split(":") : [];
+  const zeri = ip.includes("::") ? Array(8 - sx.length - dx.length).fill("0") : [];
+  return [...sx, ...zeri, ...dx].map((g) => parseInt(g, 16).toString(16)); // "0db8" = "db8"
 }
 
 /* ════════════════════════ Sincronizzazione Airbnb ════════════════════════ */
@@ -1444,4 +1486,6 @@ async function pulizia(env) {
   const { meta } = await env.DB.prepare("DELETE FROM richieste WHERE check_out < date('now', ?)")
     .bind(`-${MESI_RICHIESTE} months`).run();
   if (meta.changes) console.log(`Pulizia: ${meta.changes} richieste cancellate`);
+  // Le impronte degli IP servono solo per il limite di 24 ore
+  await env.DB.prepare("DELETE FROM limiti_ip WHERE creato_il < datetime('now', '-1 day')").run();
 }
