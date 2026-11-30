@@ -20,7 +20,7 @@ import styles from './RequestForm.module.css';
 const ENDPOINT = `${WORKER_URL}/richiesta`;
 const WHATSAPP = 'https://wa.me/393518085256';
 
-type Status = 'idle' | 'sending' | 'ok' | 'error';
+type Status = 'idle' | 'sending' | 'ok' | 'error' | 'tooMany';
 
 /** Data locale -> "2027-07-15" (senza passare da UTC, che sposterebbe il giorno). */
 const toISO = (d: Date) =>
@@ -33,12 +33,10 @@ interface Props {
     pricing: Pricing | null;
     /** Riapre la barra per cambiare date o ospiti. */
     onEdit: () => void;
-    /** Dopo l'invio, "Invia un'altra richiesta" riparte da zero. */
-    onReset: () => void;
 }
 
 /** Secondo passo: date e ospiti arrivano dalla barra, qui solo i recapiti. */
-const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onReset }) => {
+const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit }) => {
     const lang = useLang();
     const t = useT().request;
     const ts = useT().search;
@@ -82,6 +80,12 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     privacy: true,
                 }),
             });
+            // 429: questa persona ha già mandato 2 richieste nelle ultime 24 ore
+            if (res.status === 429) {
+                setStatus('tooMany');
+                turnstile.current?.reset();
+                return;
+            }
             if (!res.ok) throw new Error(`Risposta ${res.status}`);
             setSentName(nome.split(' ')[0]);
             setStatus('ok');
@@ -106,9 +110,6 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                 <p className={styles.doneDates}>
                     {fmt(from)} → {fmt(to)} · {t.nights(nights)}
                 </p>
-                <button type="button" className={styles.linkBtn} onClick={onReset}>
-                    {t.another}
-                </button>
             </div>
         );
     }
@@ -197,7 +198,7 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
                 <label className={styles.field}>
                     <span className={styles.label}>
-                        {t.phone} <span className={styles.optional}>· {t.optional}</span>
+                        {t.phone}
                     </span>
                     <input
                         className={styles.input}
@@ -206,6 +207,8 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                         inputMode="tel"
                         autoComplete="tel"
                         enterKeyHint="next"
+                        required
+                        minLength={6}
                         maxLength={40}
                         placeholder="+39 …"
                     />
@@ -232,6 +235,13 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                         <input name="sito" type="text" tabIndex={-1} autoComplete="off" />
                     </label>
                 </div>
+
+                {status === 'tooMany' && (
+                    <p className={styles.error} role="alert">
+                        {t.tooManyText}{' '}
+                        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    </p>
+                )}
 
                 {status === 'error' && (
                     <p className={styles.error} role="alert">

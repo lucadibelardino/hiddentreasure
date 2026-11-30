@@ -40,12 +40,13 @@ const it: PrivacyText = {
                 'Quando ci mandi una richiesta dal modulo del sito raccogliamo:',
                 {
                     list: [
-                        'nome, email e, se lo indichi, telefono;',
+                        'nome, email e telefono;',
                         'date di arrivo e partenza, numero di ospiti e il tuo messaggio;',
                         'la lingua in cui hai usato il sito.',
                     ],
                 },
-                'Li usiamo solo per risponderti e prepararti un preventivo. La base giuridica è la richiesta che ci fai prima di un eventuale contratto di locazione (art. 6.1.b GDPR). Nome ed email servono per poterti rispondere: senza, la richiesta non può partire.',
+                'Li usiamo solo per risponderti e prepararti un preventivo. La base giuridica è la richiesta che ci fai prima di un eventuale contratto di locazione (art. 6.1.b GDPR). Nome, email e telefono servono per poterti rispondere: senza, la richiesta non può partire.',
+                "Per evitare abusi (per esempio migliaia di richieste automatiche) accettiamo al massimo 2 richieste ogni 24 ore dalla stessa email o dallo stesso telefono, e 5 dalla stessa connessione. Per quest'ultimo controllo non salviamo il tuo indirizzo IP: conserviamo solo un'impronta cifrata da cui non si può risalire all'IP, cancellata in automatico dopo 24 ore. Lo facciamo per legittimo interesse (art. 6.1.f GDPR), cioè proteggere il modulo.",
                 `Le richieste vengono cancellate in automatico ${P.requestMonths} mesi dopo la data di partenza indicata. L'email di notifica che riceviamo e la corrispondenza con te le conserviamo al massimo ${P.emailMonths} mesi. Se il soggiorno si conclude, i dati necessari al contratto e agli obblighi di legge (fiscali e di pubblica sicurezza) sono conservati per il tempo previsto dalla legge.`,
             ],
         },
@@ -120,12 +121,13 @@ const en: PrivacyText = {
                 'When you send us a request through the form on the website we collect:',
                 {
                     list: [
-                        'your name, email and, if you give it, phone number;',
+                        'your name, email and phone number;',
                         'arrival and departure dates, number of guests and your message;',
                         'the language you used the website in.',
                     ],
                 },
-                'We use them only to reply to you and prepare a quote. The legal basis is the request you make before a possible rental contract (Art. 6(1)(b) GDPR). We need your name and email to be able to reply: without them the request cannot be sent.',
+                'We use them only to reply to you and prepare a quote. The legal basis is the request you make before a possible rental contract (Art. 6(1)(b) GDPR). We need your name, email and phone number to be able to reply: without them the request cannot be sent.',
+                'To prevent abuse (for example thousands of automated requests) we accept at most 2 requests every 24 hours from the same email or phone number, and 5 from the same connection. For this last check we do not store your IP address: we keep only an encrypted fingerprint from which the IP cannot be recovered, deleted automatically after 24 hours. We do this on the basis of legitimate interest (Art. 6(1)(f) GDPR), that is to protect the form.',
                 `Requests are deleted automatically ${P.requestMonths} months after the requested departure date. We keep the notification email we receive and our correspondence with you for no more than ${P.emailMonths} months. If you go on to stay with us, the data needed for the contract and for legal obligations (tax and police registration) is kept for as long as the law requires.`,
             ],
         },
@@ -200,12 +202,13 @@ const de: PrivacyText = {
                 'Wenn Sie uns über das Formular auf der Website eine Anfrage senden, erheben wir:',
                 {
                     list: [
-                        'Name, E-Mail-Adresse und, falls angegeben, Telefonnummer;',
+                        'Name, E-Mail-Adresse und Telefonnummer;',
                         'An- und Abreisedatum, Anzahl der Gäste und Ihre Nachricht;',
                         'die Sprache, in der Sie die Website genutzt haben.',
                     ],
                 },
-                'Wir verwenden diese Daten ausschließlich, um Ihnen zu antworten und ein Angebot zu erstellen. Rechtsgrundlage ist Ihre Anfrage vor einem möglichen Mietvertrag (Art. 6 Abs. 1 lit. b DSGVO). Name und E-Mail-Adresse brauchen wir, um antworten zu können: ohne sie kann die Anfrage nicht gesendet werden.',
+                'Wir verwenden diese Daten ausschließlich, um Ihnen zu antworten und ein Angebot zu erstellen. Rechtsgrundlage ist Ihre Anfrage vor einem möglichen Mietvertrag (Art. 6 Abs. 1 lit. b DSGVO). Name, E-Mail-Adresse und Telefonnummer brauchen wir, um antworten zu können: ohne sie kann die Anfrage nicht gesendet werden.',
+                'Um Missbrauch zu verhindern (zum Beispiel Tausende automatische Anfragen), nehmen wir höchstens 2 Anfragen alle 24 Stunden von derselben E-Mail-Adresse oder Telefonnummer an und 5 von derselben Verbindung. Für diese letzte Prüfung speichern wir Ihre IP-Adresse nicht: Wir bewahren nur einen verschlüsselten Fingerabdruck auf, aus dem sich die IP nicht ermitteln lässt und der nach 24 Stunden automatisch gelöscht wird. Rechtsgrundlage ist unser berechtigtes Interesse am Schutz des Formulars (Art. 6 Abs. 1 lit. f DSGVO).',
                 `Anfragen werden ${P.requestMonths} Monate nach dem angefragten Abreisedatum automatisch gelöscht. Die Benachrichtigungs-E-Mail, die wir erhalten, und unsere Korrespondenz mit Ihnen bewahren wir höchstens ${P.emailMonths} Monate auf. Kommt ein Aufenthalt zustande, bewahren wir die für den Vertrag und die gesetzlichen Pflichten (Steuern und polizeiliche Gästemeldung) nötigen Daten so lange auf, wie das Gesetz es vorschreibt.`,
             ],
         },
@@ -280,12 +283,13 @@ const fr: PrivacyText = {
                 'Lorsque vous nous envoyez une demande par le formulaire du site, nous collectons :',
                 {
                     list: [
-                        'votre nom, votre e-mail et, si vous l’indiquez, votre téléphone ;',
+                        'votre nom, votre e-mail et votre téléphone ;',
                         'les dates d’arrivée et de départ, le nombre de voyageurs et votre message ;',
                         'la langue dans laquelle vous avez utilisé le site.',
                     ],
                 },
-                'Nous les utilisons uniquement pour vous répondre et vous préparer un devis. La base juridique est la demande que vous faites avant un éventuel contrat de location (art. 6.1.b RGPD). Le nom et l’e-mail sont nécessaires pour vous répondre : sans eux, la demande ne peut pas être envoyée.',
+                'Nous les utilisons uniquement pour vous répondre et vous préparer un devis. La base juridique est la demande que vous faites avant un éventuel contrat de location (art. 6.1.b RGPD). Le nom, l’e-mail et le téléphone sont nécessaires pour vous répondre : sans eux, la demande ne peut pas être envoyée.',
+                'Pour éviter les abus (par exemple des milliers de demandes automatiques), nous acceptons au maximum 2 demandes toutes les 24 heures depuis le même e-mail ou le même téléphone, et 5 depuis la même connexion. Pour ce dernier contrôle, nous n’enregistrons pas votre adresse IP : nous conservons seulement une empreinte chiffrée qui ne permet pas de retrouver l’IP, supprimée automatiquement après 24 heures. Nous le faisons sur la base de notre intérêt légitime (art. 6.1.f RGPD), pour protéger le formulaire.',
                 `Les demandes sont supprimées automatiquement ${P.requestMonths} mois après la date de départ demandée. Nous conservons l’e-mail de notification que nous recevons et nos échanges avec vous pendant ${P.emailMonths} mois au maximum. Si le séjour a lieu, les données nécessaires au contrat et aux obligations légales (fiscales et déclaration des voyageurs à la police) sont conservées pendant la durée prévue par la loi.`,
             ],
         },
