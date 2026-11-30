@@ -72,12 +72,6 @@ const HomeBooking: React.FC = () => {
         requestAnimationFrame(() => searchRef.current?.open());
     };
 
-    const reset = () => {
-        setRange(undefined);
-        setGuests(DEFAULT_GUESTS);
-        setOpen(false);
-    };
-
     return (
         <div className={styles.slot}>
             <BookingSearch
@@ -120,7 +114,7 @@ const HomeBooking: React.FC = () => {
                                 </svg>
                             </button>
                         </header>
-                        <RequestForm from={range!.from!} to={range!.to!} guests={guests} pricing={pricing} onEdit={edit} onReset={reset} />
+                        <RequestForm from={range!.from!} to={range!.to!} guests={guests} pricing={pricing} onEdit={edit} />
                     </div>
                 </div>,
                 document.body,

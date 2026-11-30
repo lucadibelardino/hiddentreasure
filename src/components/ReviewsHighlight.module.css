@@ -79,6 +79,9 @@
 
 /* ── Commenti ─────────────────────────────────── */
 .viewport {
+    /* Larghezza di una card piu' lo spazio: quanto avanza ogni scatto */
+    --card: min(360px, 82vw);
+    --step: calc(var(--card) + var(--space-md));
     margin-top: clamp(1.75rem, 1.3rem + 1.5vw, 2.5rem);
     padding-inline: var(--gutter);
     overflow: hidden;
@@ -92,7 +95,7 @@
 
 .slot {
     flex: none;
-    width: min(360px, 82vw);
+    width: var(--card);
 }
 
 .card {
@@ -162,5 +165,9 @@
 @media (prefers-reduced-motion: reduce) {
     .viewport {
         overflow-x: auto;
+    }
+
+    .track {
+        animation: none !important;
     }
 }

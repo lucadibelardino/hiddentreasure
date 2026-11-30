@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import Stars from './Stars';
 import { reviews, sources, formatDate, fmt, localize } from '../data/reviewsData';
@@ -9,7 +9,9 @@ import styles from './ReviewsHighlight.module.css';
 /* Fascia recensioni in home.
    In alto il riconoscimento Airbnb con la corona d'alloro; sotto i commenti
    degli ospiti che scorrono a scatti: uno resta fermo da leggere, poi
-   la fila scivola veloce al successivo. Compaiono le recensioni con
+   la fila scivola veloce al successivo. Lo scorrimento e' un'animazione CSS
+   (niente timer in JavaScript): parte sempre, anche dopo un cambio di scheda,
+   e non si ferma se il mouse resta sopra le card. Compaiono le recensioni con
    "featured": true in src/data/reviews.json (altrimenti quelle da 5 stelle). */
 
 const HOLD_MS = 4500;   // tempo di lettura per commento
@@ -119,47 +121,33 @@ const Comment: React.FC<{ r: Review }> = ({ r }) => {
     );
 };
 
+/**
+ * Fotogrammi dell'animazione: per ogni commento una pausa di lettura e poi lo scatto
+ * di una card (--step = larghezza card + spazio). Dopo l'ultimo si arriva alla copia
+ * del primo, identica all'inizio, quindi il giro ricomincia senza salti.
+ */
+const CYCLE_MS = HOLD_MS + SLIDE_MS;
+const pct = (ms: number, total: number) => `${Math.round((ms / total) * 10000) / 100}%`;
+function keyframes(name: string, n: number) {
+    const total = n * CYCLE_MS;
+    const frames: string[] = [];
+    for (let k = 0; k < n; k++) {
+        const at = k * CYCLE_MS;
+        const x = `calc(var(--step) * ${-k})`;
+        frames.push(`${pct(at, total)}{transform:translateX(${x})}`);
+        frames.push(`${pct(at + HOLD_MS, total)}{transform:translateX(${x});animation-timing-function:cubic-bezier(0.7,0,0.2,1)}`);
+    }
+    frames.push(`100%{transform:translateX(calc(var(--step) * ${-n}))}`);
+    return `@keyframes ${name}{${frames.join('')}}`;
+}
+
 const ReviewsHighlight: React.FC = () => {
-    const [index, setIndex] = useState(0);
-    const [animate, setAnimate] = useState(true);
-    const [paused, setPaused] = useState(false);
-    const [offset, setOffset] = useState(0);
-    const trackRef = useRef<HTMLDivElement>(null);
     const n = slides.length;
     const lang = useLang();
     const dict = useT();
     const t = dict.highlight;
     const badge = airbnb.badge ? (dict.reviews.badge[airbnb.badge] ?? airbnb.badge) : t.fallbackTitle;
-
-    // Posizione della card corrente (misurata, cosi' funziona a ogni larghezza)
-    useLayoutEffect(() => {
-        const measure = () => {
-            const card = trackRef.current?.children[index] as HTMLElement | undefined;
-            setOffset(card ? card.offsetLeft : 0);
-        };
-        measure();
-        window.addEventListener('resize', measure);
-        return () => window.removeEventListener('resize', measure);
-    }, [index]);
-
-    // Ferma, poi scatto al commento successivo
-    useEffect(() => {
-        if (paused || n < 2) return;
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const t = window.setTimeout(() => {
-            setAnimate(true);
-            setIndex((i) => i + 1);
-        }, HOLD_MS);
-        return () => window.clearTimeout(t);
-    }, [index, paused, n]);
-
-    // Arrivati alla copia del primo commento, si torna all'inizio senza animazione
-    const onTransitionEnd = () => {
-        if (index >= n) {
-            setAnimate(false);
-            setIndex(0);
-        }
-    };
+    const animation = `ht-reviews-${n}`;
 
     if (n === 0) return null;
 
@@ -181,19 +169,11 @@ const ReviewsHighlight: React.FC = () => {
                 </p>
             </div>
 
-            <div
-                className={styles.viewport}
-                onMouseEnter={() => setPaused(true)}
-                onMouseLeave={() => setPaused(false)}
-            >
+            {n > 1 && <style>{keyframes(animation, n)}</style>}
+            <div className={styles.viewport}>
                 <div
-                    ref={trackRef}
                     className={styles.track}
-                    style={{
-                        transform: `translateX(${-offset}px)`,
-                        transition: animate ? `transform ${SLIDE_MS}ms cubic-bezier(0.7, 0, 0.2, 1)` : 'none'
-                    }}
-                    onTransitionEnd={onTransitionEnd}
+                    style={n > 1 ? { animation: `${animation} ${n * CYCLE_MS}ms linear infinite` } : undefined}
                 >
                     {/* Seconda copia: permette di ripartire dall'inizio senza salti */}
                     {[...slides, ...slides].map((r, i) => (

@@ -241,6 +241,21 @@
     color: var(--c-deep);
 }
 
+/* Voci del preventivo: notti e pulizie finali, sopra il totale */
+.costRow {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    font-size: var(--fs-sm);
+    color: var(--c-ink-soft);
+}
+
+.totalRow {
+    margin-top: 0.35rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(16, 42, 58, 0.1);
+}
+
 /* ── Campi ────────────────────────────────────── */
 .detailsPanel {
     display: flex;
@@ -372,6 +387,32 @@
     overflow: hidden;
 }
 
+/* Casella "Ho letto l'informativa privacy" */
+.check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: var(--fs-sm);
+    color: var(--c-ink);
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.checkBox {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.1rem;
+    accent-color: var(--c-deep);
+    cursor: pointer;
+}
+
+.check a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 /* Turnstile: il riquadro di Cloudflare (alto 65px) centrato; vuoto finché non carica */
 .turnstile {
     display: flex;
@@ -484,11 +525,6 @@
     font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--c-deep);
-}
-
-.done .linkBtn {
-    display: block;
-    margin: 0 auto;
 }
 
 /* ── Telefono ─────────────────────────────────── */

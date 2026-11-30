@@ -8,6 +8,7 @@ import {
     guestsLabel,
     nightsBetween,
     quote,
+    CLEANING_FEE,
     totalGuests,
     type Guests,
     type Pricing,
@@ -19,7 +20,7 @@ import styles from './RequestForm.module.css';
 const ENDPOINT = `${WORKER_URL}/richiesta`;
 const WHATSAPP = 'https://wa.me/393518085256';
 
-type Status = 'idle' | 'sending' | 'ok' | 'error';
+type Status = 'idle' | 'sending' | 'ok' | 'error' | 'tooMany';
 
 /** Data locale -> "2027-07-15" (senza passare da UTC, che sposterebbe il giorno). */
 const toISO = (d: Date) =>
@@ -32,12 +33,10 @@ interface Props {
     pricing: Pricing | null;
     /** Riapre la barra per cambiare date o ospiti. */
     onEdit: () => void;
-    /** Dopo l'invio, "Invia un'altra richiesta" riparte da zero. */
-    onReset: () => void;
 }
 
 /** Secondo passo: date e ospiti arrivano dalla barra, qui solo i recapiti. */
-const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onReset }) => {
+const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit }) => {
     const lang = useLang();
     const t = useT().request;
     const ts = useT().search;
@@ -51,7 +50,9 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
     const fmt = (d: Date) => formatDay(d, lang);
     const nights = nightsBetween(from, to);
-    const total = quote(from, to, pricing, totalGuests(guests));
+    // Notti (con supplemento ospiti) e pulizie finali, mostrate separate e sommate nel totale
+    const nightsTotal = quote(from, to, pricing, totalGuests(guests));
+    const total = nightsTotal == null ? null : nightsTotal + CLEANING_FEE;
 
     const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -76,8 +77,16 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     lingua: lang,
                     sito: String(form.get('sito') || ''),
                     turnstile: token,
+                    // L'ospite ha spuntato "Ho letto l'informativa privacy"
+                    privacy: true,
                 }),
             });
+            // 429: questa persona ha già mandato 2 richieste nelle ultime 24 ore
+            if (res.status === 429) {
+                setStatus('tooMany');
+                turnstile.current?.reset();
+                return;
+            }
             if (!res.ok) throw new Error(`Risposta ${res.status}`);
             const dati = await res.json().catch(() => ({}));
             setMailSent(dati.conferma === true);
@@ -105,9 +114,6 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                 <p className={styles.doneDates}>
                     {fmt(from)} → {fmt(to)} · {t.nights(nights)}
                 </p>
-                <button type="button" className={styles.linkBtn} onClick={onReset}>
-                    {t.another}
-                </button>
             </div>
         );
     }
@@ -139,7 +145,15 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
                 {total != null && (
                     <div className={styles.estimate}>
-                        <div className={styles.estimateRow}>
+                        <div className={styles.costRow}>
+                            <span>{t.nights(nights)}</span>
+                            <span>{formatEuro(nightsTotal!, lang)}</span>
+                        </div>
+                        <div className={styles.costRow}>
+                            <span>{ts.cleaning}</span>
+                            <span>{formatEuro(CLEANING_FEE, lang)}</span>
+                        </div>
+                        <div className={`${styles.estimateRow} ${styles.totalRow}`}>
                             <span>{ts.estimate}</span>
                             <strong>{formatEuro(total, lang)}</strong>
                         </div>
@@ -188,7 +202,7 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
 
                 <label className={styles.field}>
                     <span className={styles.label}>
-                        {t.phone} <span className={styles.optional}>· {t.optional}</span>
+                        {t.phone}
                     </span>
                     <input
                         className={styles.input}
@@ -197,6 +211,8 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                         inputMode="tel"
                         autoComplete="tel"
                         enterKeyHint="next"
+                        required
+                        minLength={6}
                         maxLength={40}
                         placeholder="+39 …"
                     />
@@ -224,6 +240,13 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     </label>
                 </div>
 
+                {status === 'tooMany' && (
+                    <p className={styles.error} role="alert">
+                        {t.tooManyText}{' '}
+                        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    </p>
+                )}
+
                 {status === 'error' && (
                     <p className={styles.error} role="alert">
                         {t.errorText}{' '}
@@ -231,13 +254,30 @@ const RequestForm: React.FC<Props> = ({ from, to, guests, pricing, onEdit, onRes
                     </p>
                 )}
 
+                {/* Obbligatoria e mai pre-spuntata: senza, il browser non invia il modulo */}
+                <label className={styles.check}>
+                    <input
+                        className={styles.checkBox}
+                        name="privacy"
+                        type="checkbox"
+                        required
+                    />
+                    <span>
+                        {t.privacyBefore}
+                        <Link to={ROUTES[lang].privacy} target="_blank" rel="noopener">
+                            {t.privacyLinkText}
+                        </Link>
+                        {t.privacyAfter}
+                    </span>
+                </label>
+
                 <Turnstile ref={turnstile} lang={lang} onToken={setToken} className={styles.turnstile} />
 
                 <button type="submit" className={styles.submit} disabled={sending || !token}>
                     {sending ? t.sending : t.submit}
                 </button>
                 <p className={styles.note}>
-                    {t.note} <Link to={ROUTES[lang].privacy}>{t.privacyLink}</Link>
+                    {t.note}
                 </p>
             </div>
         </form>

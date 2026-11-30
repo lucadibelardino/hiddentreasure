@@ -48,10 +48,18 @@ interface CalendarApi {
     max_ospiti?: number;
     /** Ospiti compresi nel prezzo a notte (di solito 2). */
     ospiti_inclusi?: number;
-    /** Euro a notte per ogni ospite oltre quelli compresi. */
+    /** Euro a notte per ogni ospite oltre quelli compresi (predefinito, se la stagione non ne ha uno). */
     supplemento_ospite_eur?: number;
     blocchi?: { dal: string; al: string }[];
-    stagioni?: { nome: string; dal: string; al: string; prezzo_notte_eur: number; min_notti: number }[];
+    stagioni?: {
+        nome: string;
+        dal: string;
+        al: string;
+        prezzo_notte_eur: number;
+        min_notti: number;
+        /** Supplemento per ospite in piu' di questa stagione; null = vale quello predefinito. */
+        supplemento_ospite_eur?: number | null;
+    }[];
     prezzi_giorno?: { data: string; prezzo_notte_eur: number | null; min_notti: number | null }[];
 }
 
@@ -60,7 +68,10 @@ export interface Pricing {
     giorni: Map<string, NonNullable<CalendarApi['prezzi_giorno']>[number]>;
     /** Ospiti compresi nel prezzo a notte. */
     includedGuests: number;
-    /** Euro a notte per ogni ospite in piu' (adulti + bambini, i neonati non contano). */
+    /**
+     * Euro a notte per ogni ospite in piu' (adulti + bambini, i neonati non contano).
+     * Predefinito: vale nelle stagioni senza un supplemento proprio e fuori stagione.
+     */
     extraGuestFee: number;
 }
 
@@ -120,13 +131,17 @@ export function useCalendar() {
     return { blocked, pricing, maxGuests, loading };
 }
 
-/** Prezzo e notti minime di una notte: l'eccezione del giorno vince sulla stagione. */
+/**
+ * Prezzo, notti minime e supplemento ospiti di una notte: l'eccezione del giorno vince
+ * sulla stagione; il supplemento e' quello della stagione, altrimenti quello predefinito.
+ */
 function nightRule(iso: string, pricing: Pricing) {
     const day = pricing.giorni.get(iso);
     const season = pricing.stagioni.find((s) => s.dal <= iso && iso <= s.al);
     return {
         price: day?.prezzo_notte_eur ?? season?.prezzo_notte_eur ?? null,
         minNights: day?.min_notti ?? season?.min_notti ?? 1,
+        extraGuestFee: season?.supplemento_ospite_eur ?? pricing.extraGuestFee,
     };
 }
 
@@ -164,19 +179,29 @@ export function shortestStay(from: Date, pricing: Pricing | null): number {
 }
 
 /**
- * Totale delle notti, con il supplemento per gli ospiti oltre quelli compresi.
+ * Totale delle notti, con il supplemento per gli ospiti oltre quelli compresi
+ * (ogni notte usa il supplemento della sua stagione).
  * null se anche una sola notte non ha un prezzo: meglio nessuna cifra che una cifra sbagliata.
  */
 export function quote(from: Date, to: Date, pricing: Pricing | null, guests = 0): number | null {
     if (!pricing) return null;
-    const extra = Math.max(0, guests - pricing.includedGuests) * pricing.extraGuestFee;
+    const extraGuests = Math.max(0, guests - pricing.includedGuests);
     let total = 0;
     for (const d = new Date(from); d < to; d.setDate(d.getDate() + 1)) {
-        const { price } = nightRule(toISO(d), pricing);
+        const { price, extraGuestFee } = nightRule(toISO(d), pricing);
         if (price == null) return null;
-        total += price + extra;
+        total += price + extraGuests * extraGuestFee;
     }
     return total;
+}
+
+/** Pulizie finali, una volta per soggiorno, comprese nel totale mostrato all'ospite. */
+export const CLEANING_FEE = 200;
+
+/** Totale del soggiorno: notti (con supplemento ospiti) + pulizie finali. null se manca un prezzo. */
+export function stayTotal(from: Date, to: Date, pricing: Pricing | null, guests = 0): number | null {
+    const nights = quote(from, to, pricing, guests);
+    return nights == null ? null : nights + CLEANING_FEE;
 }
 
 export const formatEuro = (n: number, lang: Lang) =>

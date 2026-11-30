@@ -26,7 +26,7 @@ const MITTENTE = { email: "sito@hiddentreasurevillasimius.com", name: "Hidden Tr
 // Conferma di ricezione all'ospite
 const MITTENTE_OSPITI = { email: "sito@hiddentreasurevillasimius.com", name: "Hidden Treasure Villasimius" };
 const RISPOSTE_A = "gestionehtv@gmail.com"; // dove arriva il "Rispondi" dell'ospite
-const CONFERME_PER_INDIRIZZO = 1; // al massimo 1 conferma ogni 24 ore allo stesso indirizzo
+const CONFERME_PER_INDIRIZZO = 2; // come il limite di richieste per persona: max 2 conferme in 24 ore
 const CONFERME_AL_GIORNO = 20;    // oltre 20 richieste in 24 ore sospendiamo le conferme (spam)
 
 // Regole del login
@@ -45,6 +45,12 @@ const TURNSTILE_HOST_OK = ["hiddentreasurevillasimius.com", HOST_GESTIONE, "loca
 // Limiti del modulo richieste (gli stessi del sito, con un po' di margine)
 const MAX_NOME = 120, MAX_EMAIL = 254, MAX_TELEFONO = 40, MAX_MESSAGGIO = 2500, MAX_NOTTI = 90;
 const LINGUE = ["it", "en", "de", "fr"];
+// Al massimo 2 richieste ogni 24 ore dalla stessa persona (stessa email o stesso telefono)
+const RICHIESTE_PER_PERSONA = 2;
+// …e al massimo 5 dalla stessa connessione (una famiglia o un hotel condividono l'IP).
+// L'IP non viene mai salvato: in limiti_ip finisce solo un'impronta, cancellata dopo 24 ore.
+const RICHIESTE_PER_IP = 5;
+const MIN_CIFRE_TELEFONO = 6;
 
 export default {
   async fetch(request, env) {
@@ -100,7 +106,7 @@ async function calendario(env) {
   const oggi = new Date().toISOString().slice(0, 10);
   // batch: tre query in un solo viaggio verso il database
   const [stagioni, giorni, impostazioni] = await env.DB.batch([
-    env.DB.prepare("SELECT nome, dal, al, prezzo_notte_eur, min_notti FROM stagioni WHERE al >= ? ORDER BY dal").bind(oggi),
+    env.DB.prepare("SELECT nome, dal, al, prezzo_notte_eur, min_notti, supplemento_ospite_eur FROM stagioni WHERE al >= ? ORDER BY dal").bind(oggi),
     env.DB.prepare("SELECT data, prezzo_notte_eur, min_notti FROM prezzi_giorno WHERE data >= ? ORDER BY data").bind(oggi),
     env.DB.prepare("SELECT chiave, valore FROM impostazioni"),
   ]);
@@ -194,10 +200,15 @@ async function nuovaRichiesta(request, env, risposta) {
   // Trappola anti-spam: campo nascosto che solo i bot compilano
   if (r.sito) return risposta({ ok: true });
 
+  // Casella "Ho letto l'informativa privacy": il modulo del sito la rende obbligatoria
+  if (r.privacy !== true) return risposta({ errore: "Informativa privacy non confermata" }, 400);
+
   // Controlli sui campi: tipo, lunghezza, date sensate (il massimo ospiti è nel database)
   const nome = testo(r.nome, MAX_NOME);
   const email = testo(r.email, MAX_EMAIL);
-  const telefono = r.telefono == null || r.telefono === "" ? "" : testo(r.telefono, MAX_TELEFONO);
+  // Telefono obbligatorio: almeno MIN_CIFRE_TELEFONO cifre
+  const telefono = testo(r.telefono, MAX_TELEFONO);
+  const cifre = (telefono || "").replace(/\D/g, "");
   const messaggio = r.messaggio == null || r.messaggio === "" ? "" : testo(r.messaggio, MAX_MESSAGGIO);
   const lingua = LINGUE.includes(r.lingua) ? r.lingua : "it";
   const ospiti = Number(r.ospiti);
@@ -206,7 +217,7 @@ async function nuovaRichiesta(request, env, risposta) {
   const ieri = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const notti = DATA.test(r.check_in) && DATA.test(r.check_out)
     ? (Date.parse(r.check_out) - Date.parse(r.check_in)) / 86_400_000 : NaN;
-  if (!nome || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || telefono === null || messaggio === null
+  if (!nome || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || cifre.length < MIN_CIFRE_TELEFONO || messaggio === null
       || !(notti >= 1 && notti <= MAX_NOTTI) || r.check_in < ieri
       || !Number.isInteger(ospiti) || ospiti < 1 || ospiti > maxOspiti) {
     return risposta({ errore: "Dati mancanti o non validi" }, 400);
@@ -215,6 +226,29 @@ async function nuovaRichiesta(request, env, risposta) {
   // Solo adesso il controllo anti-bot (costa una chiamata a Cloudflare)
   if (!(await turnstileValido(r.turnstile, request, env))) {
     return risposta({ errore: "Verifica anti-bot non riuscita" }, 403);
+  }
+
+  // Stessa persona = stessa email (senza badare a maiuscole) oppure stesso telefono
+  // (solo le cifre: "+39 351 …" e "39351…" sono lo stesso numero). 429 = "troppe richieste".
+  const { fatte } = await env.DB.prepare(
+    `SELECT COUNT(*) AS fatte FROM richieste
+     WHERE creato_il > datetime('now', '-1 day')
+       AND (lower(email) = lower(?) OR replace(replace(replace(replace(replace(replace(replace(
+            telefono, ' ', ''), '+', ''), '-', ''), '.', ''), '/', ''), '(', ''), ')', '') = ?)`
+  ).bind(email, cifre).first();
+  if (fatte >= RICHIESTE_PER_PERSONA) {
+    return risposta({ errore: "Troppe richieste: al massimo 2 ogni 24 ore", motivo: "persona" }, 429);
+  }
+
+  // Stessa connessione: contiamo le impronte dell'IP nelle ultime 24 ore
+  const impronta = await improntaIp(request, env);
+  if (impronta) {
+    const { daIp } = await env.DB.prepare(
+      "SELECT COUNT(*) AS daIp FROM limiti_ip WHERE impronta = ? AND creato_il > datetime('now', '-1 day')"
+    ).bind(impronta).first();
+    if (daIp >= RICHIESTE_PER_IP) {
+      return risposta({ errore: "Troppe richieste da questa connessione", motivo: "ip" }, 429);
+    }
   }
 
   // Le date cadono su un periodo occupato? (dal < partenza E al > arrivo)
@@ -228,6 +262,9 @@ async function nuovaRichiesta(request, env, risposta) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(nome, email, telefono || null, r.check_in, r.check_out, ospiti, messaggio || null, lingua)
    .run();
+  if (impronta) {
+    await env.DB.prepare("INSERT INTO limiti_ip (impronta) VALUES (?)").bind(impronta).run();
+  }
 
   // Notifica via email (se fallisce, la richiesta resta comunque salvata)
   try {
@@ -374,6 +411,30 @@ const TESTI_CONFERMA = {
     piede: "Vous recevez cet e-mail parce que votre adresse a été saisie dans le formulaire de demande de notre site. Si ce n'était pas vous, vous pouvez l'ignorer.",
   },
 };
+
+/* ── Impronta dell'IP ──
+ * HMAC-SHA256 dell'IP con il secret SESSION_SECRET: dall'impronta non si risale all'IP
+ * (senza il secret non si possono provare tutti gli IP), ma lo stesso IP dà sempre la stessa.
+ * Per IPv6 si usa la parte "di rete" (/64): un singolo utente ne cambia spesso il resto.
+ */
+async function improntaIp(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return null;
+  const rete = ip.includes(":") ? espandiIpv6(ip).slice(0, 4).join(":") : ip;
+  const enc = new TextEncoder();
+  const chiave = await crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const firma = await crypto.subtle.sign("HMAC", chiave, enc.encode("ip:" + rete));
+  return [...new Uint8Array(firma)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// "2001:db8::1" -> ["2001","db8","0","0","0","0","0","1"]
+function espandiIpv6(ip) {
+  const [a, b = ""] = ip.split("::");
+  const sx = a ? a.split(":") : [], dx = b ? b.split(":") : [];
+  const zeri = ip.includes("::") ? Array(8 - sx.length - dx.length).fill("0") : [];
+  return [...sx, ...zeri, ...dx].map((g) => parseInt(g, 16).toString(16)); // "0db8" = "db8"
+}
 
 /* ════════════════════════ Sincronizzazione Airbnb ════════════════════════ */
 
@@ -665,16 +726,18 @@ async function api(request, env, metodo, pathname) {
   if (risorsa === "stagioni" && metodo === "POST") {
     const prezzo = numero(corpo.prezzo_notte_eur, 0);
     const minNotti = numero(corpo.min_notti, 1) ?? 1;
+    // Supplemento a notte per ospite in più: vuoto = vale quello predefinito delle Impostazioni
+    const supplemento = numero(corpo.supplemento_ospite_eur, 0);
     if (!String(corpo.nome || "").trim() || !DATA.test(corpo.dal) || !DATA.test(corpo.al) || corpo.al < corpo.dal
-        || prezzo === null || Number.isNaN(prezzo) || Number.isNaN(minNotti)) {
-      return errore("Controlla nome, date (la fine non può venire prima dell'inizio), prezzo e notti minime.");
+        || prezzo === null || Number.isNaN(prezzo) || Number.isNaN(minNotti) || Number.isNaN(supplemento) || supplemento > 1000) {
+      return errore("Controlla nome, date (la fine non può venire prima dell'inizio), prezzo, notti minime e supplemento.");
     }
     if (id) {
-      await env.DB.prepare("UPDATE stagioni SET nome = ?, dal = ?, al = ?, prezzo_notte_eur = ?, min_notti = ? WHERE id = ?")
-        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), Number(id)).run();
+      await env.DB.prepare("UPDATE stagioni SET nome = ?, dal = ?, al = ?, prezzo_notte_eur = ?, min_notti = ?, supplemento_ospite_eur = ? WHERE id = ?")
+        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), supplemento, Number(id)).run();
     } else {
-      await env.DB.prepare("INSERT INTO stagioni (nome, dal, al, prezzo_notte_eur, min_notti) VALUES (?, ?, ?, ?, ?)")
-        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti)).run();
+      await env.DB.prepare("INSERT INTO stagioni (nome, dal, al, prezzo_notte_eur, min_notti, supplemento_ospite_eur) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(corpo.nome.trim(), corpo.dal, corpo.al, prezzo, Math.round(minNotti), supplemento).run();
     }
     return json({ ok: true });
   }
@@ -1021,16 +1084,17 @@ const PAGINA_GESTIONE = `<!doctype html>
   <section id="tab-prezzi" hidden>
     <div class="card">
       <h2 id="titolo-stagione">Nuova stagione</h2>
-      <p class="muted">Prezzo a notte per un periodo, primo e ultimo giorno compresi.</p>
+      <p class="muted">Prezzo a notte per un periodo, primo e ultimo giorno compresi. Il supplemento è per ogni ospite oltre quelli compresi nel prezzo: se lo lasci vuoto vale quello predefinito delle Impostazioni.</p>
       <form class="form" id="form-stagione">
         <label>Nome<input name="nome" required placeholder="Agosto"></label>
         <label class="largo">Periodo<span class="campo-date" data-titolo="Periodo della stagione"><input type="hidden" name="dal"><input type="hidden" name="al"><button type="button" class="scegli"></button></span></label>
         <label>€ a notte<input name="prezzo_notte_eur" type="number" min="0" step="1" required></label>
         <label>Notti minime<input name="min_notti" type="number" min="1" step="1" value="1"></label>
+        <label>Supplemento ospite in più (€/notte)<input name="supplemento_ospite_eur" type="number" min="0" max="1000" step="1"></label>
         <div class="azioni"><button class="btn">Salva</button><button type="button" class="link" id="annulla-stagione" hidden>Annulla</button></div>
       </form>
     </div>
-    <div class="card scroll"><table class="table"><thead><tr><th>Stagione</th><th>Periodo</th><th>€/notte</th><th>Min. notti</th><th></th></tr></thead><tbody id="stagioni"></tbody></table></div>
+    <div class="card scroll"><table class="table"><thead><tr><th>Stagione</th><th>Periodo</th><th>€/notte</th><th>Min. notti</th><th>Suppl. ospite</th><th></th></tr></thead><tbody id="stagioni"></tbody></table></div>
 
     <div class="card">
       <h2>Giorni speciali</h2>
@@ -1053,11 +1117,11 @@ const PAGINA_GESTIONE = `<!doctype html>
       <form class="form" id="form-impostazioni">
         <label>Massimo ospiti (adulti + bambini)<input name="max_ospiti" type="number" min="1" max="30" required></label>
         <label>Ospiti compresi nel prezzo<input name="ospiti_inclusi" type="number" min="1" max="30" required></label>
-        <label>Supplemento a notte per ogni ospite in più (€)<input name="supplemento_ospite_eur" type="number" min="0" step="1" required></label>
+        <label>Supplemento predefinito a notte per ogni ospite in più (€)<input name="supplemento_ospite_eur" type="number" min="0" step="1" required></label>
         <div><button class="btn">Salva</button></div>
       </form>
       <p class="muted" id="esempio"></p>
-      <p class="muted">I neonati non contano né per il massimo né per il supplemento.</p>
+      <p class="muted">Il supplemento predefinito vale nelle stagioni dove non ne hai scritto uno e nei giorni fuori stagione. I neonati non contano né per il massimo né per il supplemento.</p>
     </div>
   </section>
 </main>
@@ -1411,6 +1475,7 @@ function scriptGestione() {
     f.elements.max_ospiti.value = dati.impostazioni.max_ospiti || 6;
     f.elements.ospiti_inclusi.value = dati.impostazioni.ospiti_inclusi || 2;
     f.elements.supplemento_ospite_eur.value = dati.impostazioni.supplemento_ospite_eur || 0;
+    $("form-stagione").elements.supplemento_ospite_eur.placeholder = "vuoto = " + suppPredefinito() + " €";
     esempio();
   }
 
@@ -1436,15 +1501,19 @@ function scriptGestione() {
   function disegnaStagioni() {
     $("stagioni").replaceChildren(...(dati.stagioni.length ? dati.stagioni.map((s) => riga(
       s.nome, periodo(s.dal, s.al), euro(s.prezzo_notte_eur), s.min_notti,
+      s.supplemento_ospite_eur == null
+        ? el("span", { className: "muted", title: "Vale il supplemento predefinito delle Impostazioni" }, euro(suppPredefinito()) + " (predef.)")
+        : euro(s.supplemento_ospite_eur),
       el("div", { className: "azioni" },
         el("button", { className: "link", onclick: () => modificaStagione(s) }, "Modifica"),
         elimina("Eliminare la stagione " + s.nome + "?", async () => { if (await chiama("DELETE", "/api/stagioni/" + s.id)) { toast("Stagione eliminata"); carica(); } }))
-    )) : [vuoto(5, "Nessuna stagione: senza prezzo il sito non mostra il totale.")]));
+    )) : [vuoto(6, "Nessuna stagione: senza prezzo il sito non mostra il totale.")]));
   }
+  const suppPredefinito = () => Number(dati.impostazioni.supplemento_ospite_eur) || 0;
   function modificaStagione(s) {
     stagioneInModifica = s.id;
     const f = $("form-stagione");
-    ["nome", "prezzo_notte_eur", "min_notti"].forEach((k) => (f.elements[k].value = s[k]));
+    ["nome", "prezzo_notte_eur", "min_notti", "supplemento_ospite_eur"].forEach((k) => (f.elements[k].value = s[k] ?? ""));
     impostaCampo(f.querySelector(".campo-date"), s.dal, s.al);
     $("titolo-stagione").textContent = "Modifica: " + s.nome;
     $("annulla-stagione").hidden = false;
@@ -1552,4 +1621,6 @@ async function pulizia(env) {
   const { meta } = await env.DB.prepare("DELETE FROM richieste WHERE check_out < date('now', ?)")
     .bind(`-${MESI_RICHIESTE} months`).run();
   if (meta.changes) console.log(`Pulizia: ${meta.changes} richieste cancellate`);
+  // Le impronte degli IP servono solo per il limite di 24 ore
+  await env.DB.prepare("DELETE FROM limiti_ip WHERE creato_il < datetime('now', '-1 day')").run();
 }
