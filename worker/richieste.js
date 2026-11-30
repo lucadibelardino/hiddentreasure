@@ -51,6 +51,23 @@ const RICHIESTE_PER_PERSONA = 2;
 // L'IP non viene mai salvato: in limiti_ip finisce solo un'impronta, cancellata dopo 24 ore.
 const RICHIESTE_PER_IP = 5;
 const MIN_CIFRE_TELEFONO = 6;
+// Arrivo al massimo fra 2 anni: così nessuna richiesta resta salvata per sempre
+// (la pulizia la cancella 3 mesi dopo la partenza)
+const MAX_GIORNI_AVANTI = 730;
+// Un modulo vero pesa meno di 5 KB: oltre 16 KB non leggiamo nemmeno il corpo
+const MAX_CORPO = 16_384;
+// /calendario resta in memoria 30 secondi: mille visite insieme = una sola lettura del database
+const MS_CACHE_CALENDARIO = 30_000;
+let cacheCalendario = null; // { scade, dati }
+
+// La data esiste davvero? ("2027-02-31" ha il formato giusto ma non esiste)
+const dataVera = (v) => {
+  if (typeof v !== "string" || !DATA.test(v)) return false;
+  const t = Date.parse(v + "T00:00:00Z"); // NaN per "2027-13-01"
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
+};
+// Corpo dichiarato troppo grande (Content-Length): si rifiuta senza leggerlo
+const troppoGrande = (request) => Number(request.headers.get("Content-Length") || 0) > MAX_CORPO;
 
 export default {
   async fetch(request, env) {
@@ -68,7 +85,7 @@ export default {
     const risposta = (dati, stato = 200, extra = {}) =>
       new Response(JSON.stringify(dati), {
         status: stato,
-        headers: { ...cors, "Content-Type": "application/json", ...extra },
+        headers: { ...cors, "Content-Type": "application/json", "X-Content-Type-Options": "nosniff", ...extra },
       });
 
     // Il browser prima "chiede il permesso" con OPTIONS: rispondiamo sì
@@ -76,11 +93,15 @@ export default {
 
     // Lettura pubblica: prezzi e date occupate (il browser la tiene 5 minuti)
     if (request.method === "GET" && url.pathname === "/calendario") {
-      return risposta(await calendario(env), 200, { "Cache-Control": "public, max-age=300" });
+      if (!cacheCalendario || cacheCalendario.scade < Date.now()) {
+        cacheCalendario = { scade: Date.now() + MS_CACHE_CALENDARIO, dati: await calendario(env) };
+      }
+      return risposta(cacheCalendario.dati, 200, { "Cache-Control": "public, max-age=300" });
     }
 
     // Nuova richiesta dal modulo del sito
     if (request.method === "POST" && (url.pathname === "/" || url.pathname === "/richiesta")) {
+      if (troppoGrande(request)) return risposta({ errore: "Richiesta troppo grande" }, 413);
       return nuovaRichiesta(request, env, risposta);
     }
 
@@ -195,7 +216,12 @@ const unaRiga = (v) => v.replace(/[\r\n]+/g, " ");
 
 async function nuovaRichiesta(request, env, risposta) {
   let r;
-  try { r = await request.json(); } catch { return risposta({ errore: "JSON non valido" }, 400); }
+  try {
+    const corpo = await request.text(); // anche senza Content-Length (invio "a pezzi")
+    if (corpo.length > MAX_CORPO) return risposta({ errore: "Richiesta troppo grande" }, 413);
+    r = JSON.parse(corpo);
+  } catch { return risposta({ errore: "JSON non valido" }, 400); }
+  if (!r || typeof r !== "object") return risposta({ errore: "JSON non valido" }, 400);
 
   // Trappola anti-spam: campo nascosto che solo i bot compilano
   if (r.sito) return risposta({ ok: true });
@@ -212,21 +238,26 @@ async function nuovaRichiesta(request, env, risposta) {
   const messaggio = r.messaggio == null || r.messaggio === "" ? "" : testo(r.messaggio, MAX_MESSAGGIO);
   const lingua = LINGUE.includes(r.lingua) ? r.lingua : "it";
   const ospiti = Number(r.ospiti);
-  const maxOspiti = Number(await impostazione(env, "max_ospiti", "6"));
   // "ieri" in UTC: chi è in un fuso più avanti può avere già cambiato giorno
   const ieri = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  const notti = DATA.test(r.check_in) && DATA.test(r.check_out)
+  const ultimoArrivo = new Date(Date.now() + MAX_GIORNI_AVANTI * 86_400_000).toISOString().slice(0, 10);
+  const notti = dataVera(r.check_in) && dataVera(r.check_out)
     ? (Date.parse(r.check_out) - Date.parse(r.check_in)) / 86_400_000 : NaN;
   if (!nome || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || cifre.length < MIN_CIFRE_TELEFONO || messaggio === null
-      || !(notti >= 1 && notti <= MAX_NOTTI) || r.check_in < ieri
-      || !Number.isInteger(ospiti) || ospiti < 1 || ospiti > maxOspiti) {
+      || !(notti >= 1 && notti <= MAX_NOTTI) || r.check_in < ieri || r.check_in > ultimoArrivo
+      || !Number.isInteger(ospiti) || ospiti < 1 || ospiti > 30) {
     return risposta({ errore: "Dati mancanti o non validi" }, 400);
   }
 
-  // Solo adesso il controllo anti-bot (costa una chiamata a Cloudflare)
+  // Solo adesso il controllo anti-bot (costa una chiamata a Cloudflare).
+  // Fin qui nessuna lettura del database: le richieste false costano quasi niente.
   if (!(await turnstileValido(r.turnstile, request, env))) {
     return risposta({ errore: "Verifica anti-bot non riuscita" }, 403);
   }
+
+  // Massimo ospiti vero (dalle Impostazioni della gestione)
+  const maxOspiti = Number(await impostazione(env, "max_ospiti", "6"));
+  if (ospiti > maxOspiti) return risposta({ errore: "Dati mancanti o non validi" }, 400);
 
   // Stessa persona = stessa email (senza badare a maiuscole) oppure stesso telefono
   // (solo le cifre: "+39 351 …" e "39351…" sono lo stesso numero). 429 = "troppe richieste".
@@ -608,6 +639,7 @@ const SICUREZZA = {
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=31536000",
   "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
 };
 
@@ -625,6 +657,7 @@ async function gestione(request, env, url) {
   if (metodo !== "GET" && request.headers.get("Origin") !== `https://${HOST_GESTIONE}`) {
     return json({ errore: "Origine non valida" }, 403);
   }
+  if (troppoGrande(request)) return json({ errore: "Richiesta troppo grande" }, 413);
 
   const dentro = await sessioneValida(request, env);
 

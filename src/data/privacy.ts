@@ -12,5 +12,5 @@ export const PRIVACY = {
     /** Email di notifica e corrispondenza con gli ospiti (Gmail): da cancellare a mano entro N mesi. */
     emailMonths: 12,
     /** Ultimo aggiornamento della policy (AAAA-MM-GG). */
-    updated: '2026-11-25',
+    updated: '2026-11-30',
 };
