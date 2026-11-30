@@ -317,6 +317,12 @@ async function inviaConferma(env, d) {
     [t.notti, String(d.notti)],
     [t.ospiti, String(d.ospiti)],
   ];
+  // Prezzo indicativo, calcolato come sul sito; se manca un prezzo la riga non compare
+  const importo = await preventivo(env, d).catch(() => null);
+  if (importo != null) {
+    const euro = new Intl.NumberFormat(t.locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(importo);
+    righe.push([t.prezzo, `${euro} · ${t.pulizie}`]);
+  }
   const BASE = "https://hiddentreasurevillasimius.com";
   const sito = BASE + (d.lingua === "it" ? "/" : `/${d.lingua}/`);
   const galleria = BASE + t.pathGalleria;
@@ -406,6 +412,28 @@ ${bottone(t.btnWhatsapp, whatsapp, C.deep)}
   }
 }
 
+// Pulizie finali, una volta per soggiorno: stesso valore di CLEANING_FEE in src/booking/availability.ts
+const PULIZIE_EUR = 200;
+
+/* Totale del soggiorno con le stesse regole del sito (src/booking/availability.ts, stayTotal):
+ * per ogni notte vale il prezzo del giorno, altrimenti quello della stagione; supplemento per
+ * ogni ospite oltre quelli compresi (della stagione, altrimenti quello predefinito); + pulizie.
+ * null se anche una sola notte non ha prezzo: meglio nessuna cifra che una cifra sbagliata. */
+async function preventivo(env, d) {
+  const cal = await calendario(env);
+  const giorni = new Map(cal.prezzi_giorno.map((g) => [g.data, g]));
+  const extra = Math.max(0, d.ospiti - cal.ospiti_inclusi);
+  let totale = 0;
+  for (let t = Date.parse(d.check_in); t < Date.parse(d.check_out); t += 86_400_000) {
+    const iso = new Date(t).toISOString().slice(0, 10);
+    const stagione = cal.stagioni.find((s) => s.dal <= iso && iso <= s.al);
+    const prezzo = giorni.get(iso)?.prezzo_notte_eur ?? stagione?.prezzo_notte_eur ?? null;
+    if (prezzo == null) return null;
+    totale += prezzo + extra * (stagione?.supplemento_ospite_eur ?? cal.supplemento_ospite_eur);
+  }
+  return totale + PULIZIE_EUR;
+}
+
 // Per l'HTML della mail: niente tag dentro i testi
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -418,6 +446,7 @@ const TESTI_CONFERMA = {
     titolo: "Abbiamo ricevuto la tua richiesta",
     sottotitolo: (n) => `Grazie${n ? " " + n : ""}! Ti rispondiamo entro 24 ore con disponibilità e prezzo.`,
     arrivo: "Arrivo", partenza: "Partenza", notti: "Notti", ospiti: "Ospiti",
+    prezzo: "Prezzo indicativo", pulizie: "pulizie comprese",
     adesso: "E adesso?",
     passi: [
       "Controlliamo il calendario e ti scriviamo con disponibilità e prezzo.",
@@ -438,6 +467,7 @@ const TESTI_CONFERMA = {
     titolo: "We have received your request",
     sottotitolo: (n) => `Thank you${n ? " " + n : ""}! We will reply within 24 hours with availability and price.`,
     arrivo: "Check-in", partenza: "Check-out", notti: "Nights", ospiti: "Guests",
+    prezzo: "Estimated price", pulizie: "cleaning included",
     adesso: "What happens next?",
     passi: [
       "We check the calendar and write to you with availability and price.",
@@ -458,6 +488,7 @@ const TESTI_CONFERMA = {
     titolo: "Wir haben Ihre Anfrage erhalten",
     sottotitolo: (n) => `Vielen Dank${n ? ", " + n : ""}! Wir antworten Ihnen innerhalb von 24 Stunden mit Verfügbarkeit und Preis.`,
     arrivo: "Anreise", partenza: "Abreise", notti: "Nächte", ospiti: "Gäste",
+    prezzo: "Voraussichtlicher Preis", pulizie: "inkl. Endreinigung",
     adesso: "Wie geht es weiter?",
     passi: [
       "Wir prüfen den Kalender und schreiben Ihnen Verfügbarkeit und Preis.",
@@ -478,6 +509,7 @@ const TESTI_CONFERMA = {
     titolo: "Nous avons bien reçu votre demande",
     sottotitolo: (n) => `Merci${n ? " " + n : ""} ! Nous vous répondons sous 24 heures avec la disponibilité et le prix.`,
     arrivo: "Arrivée", partenza: "Départ", notti: "Nuits", ospiti: "Voyageurs",
+    prezzo: "Prix estimé", pulizie: "ménage inclus",
     adesso: "Et maintenant ?",
     passi: [
       "Nous vérifions le calendrier et vous écrivons avec la disponibilité et le prix.",
