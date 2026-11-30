@@ -321,7 +321,7 @@ async function inviaConferma(env, d) {
   const importo = await preventivo(env, d).catch(() => null);
   if (importo != null) {
     const euro = new Intl.NumberFormat(t.locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(importo);
-    righe.push([t.prezzo, `${euro} · ${t.pulizie}`]);
+    righe.push([t.prezzo, euro, t.pulizie]);
   }
   const BASE = "https://hiddentreasurevillasimius.com";
   const sito = BASE + (d.lingua === "it" ? "/" : `/${d.lingua}/`);
@@ -329,7 +329,7 @@ async function inviaConferma(env, d) {
   const whatsapp = "https://wa.me/393518085256";
 
   const text = `${t.titolo}\n\n${t.sottotitolo(nome)}\n\n` +
-    righe.map(([k, v]) => `${k}: ${v}`).join("\n") +
+    righe.map(([k, v, nota]) => `${k}: ${v}${nota ? ` (${nota})` : ""}`).join("\n") +
     `\n\n${t.adesso}\n` + t.passi.map((p, i) => `${i + 1}. ${p}`).join("\n") +
     `\n\n${t.domande}\nWhatsApp: ${whatsapp}\n\n${t.firma}\n${sito}\n\n— \n${t.piede}`;
 
@@ -339,10 +339,10 @@ async function inviaConferma(env, d) {
               shell: "#F7F4EE", sand: "#E9E1D4", ink: "#1A2227", soft: "#5D6970" };
   const SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
   const SANS = "Karla,Helvetica,Arial,sans-serif";
-  const riga = ([k, v], i) => {
+  const riga = ([k, v, nota], i) => {
     const bordo = i ? `border-top:1px solid ${C.sand};` : "";
     return `<tr><td style="padding:14px 28px;${bordo}font-family:${SANS};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${C.soft}">${esc(k)}</td>` +
-      `<td align="right" style="padding:14px 28px;${bordo}font-family:${SANS};font-size:16px;color:${C.ink}">${esc(v)}</td></tr>`;
+      `<td align="right" style="padding:14px 28px;${bordo}font-family:${SANS};font-size:16px;color:${C.ink};white-space:nowrap">${esc(v)}${nota ? `<br><span style="font-size:12px;color:${C.soft}">${esc(nota)}</span>` : ""}</td></tr>`;
   };
   const passo = (p, i) =>
     `<tr><td valign="top" width="40" style="padding:8px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>` +
