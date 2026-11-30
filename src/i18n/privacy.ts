@@ -73,6 +73,7 @@ const it: PrivacyText = {
                     list: [
                         'GitHub (GitHub Inc.): ospita il sito;',
                         'Cloudflare (Cloudflare Inc.): riceve e conserva le richieste del modulo, le protegge dai programmi automatici con Turnstile (che non usa cookie), invia le email di notifica, gestisce il dominio e le statistiche anonime delle visite;',
+                        'Resend (Plus Five Five, Inc.): invia la email di conferma di ricezione al tuo indirizzo;',
                         'Google (Gmail): la casella dove riceviamo le notifiche e le tue email;',
                         'Esri: immagini satellitari della mappa.',
                     ],
@@ -154,6 +155,7 @@ const en: PrivacyText = {
                     list: [
                         'GitHub (GitHub Inc.): hosts the website;',
                         'Cloudflare (Cloudflare Inc.): receives and stores form requests, protects them from automated programs with Turnstile (which uses no cookies), sends notification emails, manages the domain and the anonymous visit statistics;',
+                        'Resend (Plus Five Five, Inc.): sends the confirmation of receipt to your address;',
                         'Google (Gmail): the mailbox where we receive notifications and your emails;',
                         'Esri: satellite images for the map.',
                     ],
@@ -235,6 +237,7 @@ const de: PrivacyText = {
                     list: [
                         'GitHub (GitHub Inc.): Hosting der Website;',
                         'Cloudflare (Cloudflare Inc.): Empfang und Speicherung der Formularanfragen, Schutz vor automatisierten Programmen mit Turnstile (ohne Cookies), Versand der Benachrichtigungs-E-Mails, Verwaltung der Domain und anonyme Besucherstatistik;',
+                        'Resend (Plus Five Five, Inc.): Versand der Eingangsbestätigung an Ihre Adresse;',
                         'Google (Gmail): das Postfach, in dem wir Benachrichtigungen und Ihre E-Mails erhalten;',
                         'Esri: Satellitenbilder der Karte.',
                     ],
@@ -316,6 +319,7 @@ const fr: PrivacyText = {
                     list: [
                         'GitHub (GitHub Inc.) : héberge le site ;',
                         'Cloudflare (Cloudflare Inc.) : reçoit et conserve les demandes du formulaire, les protège des programmes automatiques avec Turnstile (sans cookies), envoie les e-mails de notification, gère le domaine et les statistiques anonymes de visite ;',
+                        'Resend (Plus Five Five, Inc.) : envoie la confirmation de réception à votre adresse ;',
                         'Google (Gmail) : la boîte où nous recevons les notifications et vos e-mails ;',
                         'Esri : images satellite de la carte.',
                     ],
