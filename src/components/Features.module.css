@@ -103,7 +103,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 .statLabel {
@@ -132,7 +132,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     padding-top: 0.35rem;
 }
 

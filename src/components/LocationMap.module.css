@@ -53,6 +53,12 @@
     background: rgba(247, 244, 238, 0.85);
 }
 
+/* I link dei crediti si distinguono dal testo anche senza colore (accessibilita') */
+.map :global(.leaflet-control-attribution a) {
+    color: var(--c-sea-dark);
+    text-decoration: underline;
+}
+
 .map :global(.leaflet-control-zoom a) {
     color: var(--c-deep);
 }

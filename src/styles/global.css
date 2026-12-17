@@ -96,7 +96,7 @@ button {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 /* Salto al contenuto per chi naviga da tastiera */

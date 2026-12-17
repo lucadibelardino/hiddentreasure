@@ -37,7 +37,7 @@
 .stars {
     display: inline-flex;
     gap: 2px;
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     line-height: 0;
 }
 
@@ -198,7 +198,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 .chip {

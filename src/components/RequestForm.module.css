@@ -24,7 +24,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 .legend + * {
@@ -91,7 +91,7 @@
 }
 
 .whenArrow {
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     display: grid;
     place-items: center;
 }
@@ -204,7 +204,7 @@
 }
 
 .calendar :global(.rdp-today:not(.rdp-selected)) :global(.rdp-day_button) {
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     font-weight: 700;
 }
 

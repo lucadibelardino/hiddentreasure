@@ -7,14 +7,16 @@
        ───────────────────────────────────────────── */
     --c-deep: #102A3A;      /* notte sul mare — superfici scure */
     --c-deep-2: #1B4257;    /* stessa famiglia, un tono sopra */
-    --c-sea: #2E7C8A;       /* turchese secca — accento interattivo */
+    --c-sea: #2A7682;       /* turchese secca — accento interattivo (contrasto AA su --c-shell) */
     --c-sea-dark: #235F6B;
     --c-brass: #B5854A;     /* ottone / sabbia bagnata — accento caldo */
+    /* Testi in ottone su fondo chiaro: #B5854A non arriva al contrasto minimo (4,5:1) */
+    --c-brass-text: #8A6232;
     --c-brass-soft: #D9B784;
     --c-shell: #F7F4EE;     /* fondo pagina */
     --c-sand: #E9E1D4;      /* superfici secondarie e bordi */
     --c-ink: #1A2227;
-    --c-ink-soft: #5D6970;
+    --c-ink-soft: #56626A;
     --c-white: #FFFFFF;
 
     --c-line: rgba(26, 34, 39, 0.10);
