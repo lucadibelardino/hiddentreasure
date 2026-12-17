@@ -357,6 +357,8 @@ const BookingSearch: React.FC<Props> = ({
                 pagedNavigation
                 showOutsideDays={false}
                 startMonth={startOfToday()}
+                // Il Worker accetta arrivi entro 2 anni: il calendario si ferma un po' prima
+                endMonth={new Date(startOfToday().getFullYear(), startOfToday().getMonth() + 23, 1)}
                 defaultMonth={from ?? firstFree}
                 className={styles.calendar}
             />

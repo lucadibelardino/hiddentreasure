@@ -1,7 +1,7 @@
 /**
  * Dati usati nella privacy policy (src/i18n/privacy.ts).
  * I periodi di conservazione devono coincidere con quelli del Worker
- * (worker/richieste.js, funzione pulizia): se ne cambi uno, cambia anche l'altro.
+ * (Worker Cloudflare "richieste", funzione pulizia: MESI_RICHIESTE): se ne cambi uno, cambia anche l'altro.
  */
 export const PRIVACY = {
     /** Chi decide come e perché si usano i dati (il "titolare del trattamento"). */
@@ -12,5 +12,5 @@ export const PRIVACY = {
     /** Email di notifica e corrispondenza con gli ospiti (Gmail): da cancellare a mano entro N mesi. */
     emailMonths: 12,
     /** Ultimo aggiornamento della policy (AAAA-MM-GG). */
-    updated: '2026-11-25',
+    updated: '2026-11-30',
 };
