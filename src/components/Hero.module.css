@@ -124,7 +124,9 @@
     color: var(--c-white);
     text-shadow: 0 1px 3px rgba(16, 42, 58, 0.35), 0 2px 12px rgba(16, 42, 58, 0.3), 0 2px 30px rgba(16, 42, 58, 0.5);
     margin-bottom: var(--space-md);
-    animation: rise 1s var(--ease-out) 0.08s both;
+    /* Il titolo sale senza partire trasparente: un testo a opacita' 0 non conta come
+       "contenuto principale" per Google (LCP), che altrimenti aspetta la barra in basso. */
+    animation: riseTitle 1s var(--ease-out) both;
 }
 
 /* La seconda riga e' il vero argomento: corsivo, peso alto, a capo forzato */
@@ -186,6 +188,11 @@
 
 .galleryBtn:hover span::after {
     opacity: 1;
+}
+
+@keyframes riseTitle {
+    from { transform: translateY(14px); }
+    to { transform: none; }
 }
 
 @keyframes rise {

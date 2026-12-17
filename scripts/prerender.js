@@ -51,6 +51,10 @@ function buildPage(meta, { noindex = false } = {}) {
         html = replaceOnce(html, /<meta name="robots"[\s\S]*?\/>/, '<meta name="robots" content="noindex, follow" />', 'meta robots');
         html = html.replace(/\s*<link rel="canonical"[\s\S]*?\/>/, '');
     }
+    if (meta.page !== 'home') {
+        // La foto della hero c'e' solo in home: altrove il preload scaricherebbe 100-430 KB inutili
+        html = html.replace(/\s*<!-- (Precarica|Telefoni)[^>]*-->/g, '').replace(/\s*<link rel="preload" as="image"[^>]*\/>/g, '');
+    }
     html = replaceOnce(html, '<div id="root"></div>', `<div id="root">${render(meta.path)}</div>`, '<div id="root">');
     return html;
 }
