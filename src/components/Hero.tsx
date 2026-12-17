@@ -20,6 +20,14 @@ const heroImages: { src: string; i: number; veil?: number }[] = [
     { src: '/images/hero/20230804_115710.webp' }
 ].map((img, i) => ({ ...img, i }));
 
+/* Sui telefoni in verticale si vede solo la striscia centrale della foto (object-fit: cover):
+   per loro c'e' una versione ritagliata "-m.webp" (2:3, ~4 volte piu' leggera).
+   La stessa condizione e' nel <link rel="preload"> di index.html. */
+const MOBILE_MEDIA = '(max-aspect-ratio: 2/3)';
+const mobileSrc = (src: string) => src.replace(/\.webp$/, '-m.webp');
+const pickSrc = (src: string) =>
+    typeof window !== 'undefined' && window.matchMedia(MOBILE_MEDIA).matches ? mobileSrc(src) : src;
+
 /* Decodifica anticipata: una foto grande decodificata solo quando diventa visibile
    blocca qualche frame proprio all'inizio del passaggio (lo "scatto"). Qui ogni foto
    viene scaricata e decodificata prima, e il cambio parte solo quando e' pronta. */
@@ -30,7 +38,7 @@ function predecode(src: string): Promise<void> {
     if (!p) {
         const img = new Image();
         img.decoding = 'async';
-        img.src = src;
+        img.src = pickSrc(src);
         keepAlive.push(img);
         p = img.decode().catch(() => undefined);
         decoded.set(src, p);
@@ -45,6 +53,9 @@ const Hero: React.FC = () => {
     // di passaggio) finche' il passaggio non e' finito.
     const [{ index, leaving }, setSlide] = useState<SlideState>({ index: 0, leaving: null });
     const [paused, setPaused] = useState(false);
+    // All'inizio solo la prima foto ha un indirizzo: le altre 4 non devono rubare banda
+    // alla prima (che e' il Largest Contentful Paint). Arrivano dopo il caricamento.
+    const [restReady, setRestReady] = useState(false);
     const busy = useRef(false);
     const navigate = useNavigate();
     const lang = useLang();
@@ -68,10 +79,19 @@ const Hero: React.FC = () => {
 
     // Decodifica tutte le foto dopo il primo caricamento, senza rubare banda alla prima
     useEffect(() => {
-        const start = () => heroImages.forEach((img) => predecode(img.src));
+        const start = () => {
+            Promise.all(heroImages.map((img) => predecode(img.src))).then(() => setRestReady(true));
+        };
         const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
-        if (w.requestIdleCallback) w.requestIdleCallback(start);
-        else window.setTimeout(start, 1500);
+        const idle = () => {
+            if (w.requestIdleCallback) w.requestIdleCallback(start);
+            else window.setTimeout(start, 1500);
+        };
+        if (document.readyState === 'complete') idle();
+        else {
+            window.addEventListener('load', idle, { once: true });
+            return () => window.removeEventListener('load', idle);
+        }
     }, []);
 
     // Avanzamento automatico: riparte da capo a ogni cambio, cosi' resta allineato alla barra
@@ -112,13 +132,18 @@ const Hero: React.FC = () => {
                             leaving !== null && (i === index || i === leaving) ? styles.moving : ''
                         }`}
                     >
-                        <img
-                            src={img.src}
-                            alt={t.imageAlts[img.i]}
-                            decoding="async"
-                            fetchPriority={i === 0 ? 'high' : 'low'}
-                            className={styles.slideImg}
-                        />
+                        {i === 0 || restReady || i === index ? (
+                            <picture>
+                                <source media={MOBILE_MEDIA} srcSet={mobileSrc(img.src)} />
+                                <img
+                                    src={img.src}
+                                    alt={t.imageAlts[img.i]}
+                                    decoding="async"
+                                    fetchPriority={i === 0 ? 'high' : 'low'}
+                                    className={styles.slideImg}
+                                />
+                            </picture>
+                        ) : null}
                         {img.veil ? (
                             <div className={styles.veil} style={{ opacity: img.veil }} />
                         ) : null}

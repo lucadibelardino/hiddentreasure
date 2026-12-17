@@ -28,7 +28,9 @@
   <link rel="canonical" href="https://hiddentreasurevillasimius.com/" />
 
   <!-- Precarica la prima immagine della hero: e' il Largest Contentful Paint -->
-  <link rel="preload" as="image" type="image/webp" href="/images/hero/hero-bg-resized.webp" fetchpriority="high" />
+  <!-- Telefoni in verticale: versione ritagliata, molto piu' leggera (stessa condizione in Hero.tsx) -->
+  <link rel="preload" as="image" type="image/webp" href="/images/hero/hero-bg-resized-m.webp" media="(max-aspect-ratio: 2/3)" fetchpriority="high" />
+  <link rel="preload" as="image" type="image/webp" href="/images/hero/hero-bg-resized.webp" media="not all and (max-aspect-ratio: 2/3)" fetchpriority="high" />
 
   <script type="application/ld+json">
     {
