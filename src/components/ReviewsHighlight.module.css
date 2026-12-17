@@ -21,7 +21,7 @@
     display: flex;
     align-items: center;
     gap: clamp(0.5rem, 1.5vw, 1rem);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 .laurel {
@@ -52,7 +52,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: var(--tracking-eyebrow);
-    color: var(--c-brass);
+    color: var(--c-brass-text);
 }
 
 .score {
@@ -146,7 +146,7 @@
 }
 
 .stars {
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     align-self: flex-start;
     margin-top: 0.2rem;
 }

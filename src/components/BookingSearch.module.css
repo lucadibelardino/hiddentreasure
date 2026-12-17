@@ -387,7 +387,7 @@
 }
 
 .calendar :global(.rdp-today:not(.rdp-selected)) :global(.rdp-day_button) {
-    color: var(--c-brass);
+    color: var(--c-brass-text);
     font-weight: 700;
 }
 
